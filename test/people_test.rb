@@ -50,21 +50,34 @@ class AuthorsPeopleTest < Minitest::Test
     assert_equal [ [ 1, 2, 3 ] ], group.values.uniq(&:object_id)
   end
 end
-# How long names take
+# What names cost
 class AuthorsPeopleTimeTest < Minitest::Test
   People  = Htmseek::Authors::People
   Writing = Htmseek::Authors::Teams::Writing
 
-  # 1,000 documents of 50 authors, and 20 surnames among 50,000 names that all may be short for one another
-  def test_the_worst_case_takes_less_than_a_second
+  # @return [Array<Integer>] for each name, how many full names it was compared with while the block ran
+  def compared
+    sizes = []
+    alike = People.method(:alike)
+    counting = ->(name, full_names, *rest) { sizes << full_names.size and alike.call(name, full_names, *rest) }
+    People.stub(:alike, counting) { yield }
+    sizes
+  end
+
+  # 1,000 documents of 50 authors, and 20 surnames among 50,000 names that all may be short for one another.
+  # The comparisons are counted, as the clock of a busy machine says little; it only guards against all pairs
+  def test_the_worst_case_compares_each_name_with_few_others
     documents = Array.new(1_000) do |at|
       names = Array.new(50) { |place| "A#{at * 50 + place} Name#{place % 20}" }
       Writing.new(id: at, date: Date.new(2000), title: "", authors: names)
     end
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    found   = Htmseek::Authors::Teams.of(documents)
+    found, started = nil, Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    sizes = compared { found = Htmseek::Authors::Teams.of(documents) }
 
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
+    assert_equal 50_000, sizes.size
+    assert_operator sizes.max, :<=, 2 * People::MOST_ALIKE
+    assert_operator sizes.sum, :<=, 100 * sizes.size
     assert_equal 1_000, found[:dated]
   end
 
