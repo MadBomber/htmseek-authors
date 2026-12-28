@@ -5,6 +5,9 @@ require_relative "../../support/accepts_a_query"
 class TeamsMarksTest < ActionDispatch::IntegrationTest
   include AcceptsAQuery
 
+  # Where no three documents are linked by an author there is no team to choose
+  WITHOUT_TEAMS = [ "f=facet.keywords.sun&f=facet.keywords.prune", "f=name.plant.fern", "y=1999-2003", "f=only..FERNS-MOSSES" ].freeze
+
   QUERIES.each do |query|
     test "every team of #{query.inspect} gives the documents it shows" do
       shelve_long
@@ -12,7 +15,9 @@ class TeamsMarksTest < ActionDispatch::IntegrationTest
       Htmseek::Memory.forget_recalls
       answering { get("/c/#{@shelf.slug}/api/x/authors/teams?#{string}") }
 
-      response.parsed_body.fetch("rows").each do |team|
+      teams = response.parsed_body.fetch("rows")
+      assert_equal WITHOUT_TEAMS.include?(query), teams.empty?, string
+      teams.each do |team|
         ids    = team["articles"].map { it["id"] }
         chosen = Htmseek::Query.read(string).with(Htmseek::Query::Filter.read("only..#{ids.join("-")}"))
         assert_equal ids.size, result(chosen.to_s).total, "#{string}: #{team["name"]}"

@@ -50,3 +50,34 @@ class AuthorsPeopleTest < Minitest::Test
     assert_equal [ [ 1, 2, 3 ] ], group.values.uniq(&:object_id)
   end
 end
+# How long names take
+class AuthorsPeopleTimeTest < Minitest::Test
+  People  = Htmseek::Authors::People
+  Writing = Htmseek::Authors::Teams::Writing
+
+  # 1,000 documents of 50 authors, and 20 surnames among 50,000 names that all may be short for one another
+  def test_the_worst_case_takes_less_than_a_second
+    documents = Array.new(1_000) do |at|
+      names = Array.new(50) { |place| "A#{at * 50 + place} Name#{place % 20}" }
+      Writing.new(id: at, date: Date.new(2000), title: "", authors: names)
+    end
+    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    found   = Htmseek::Authors::Teams.of(documents)
+
+    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1
+    assert_equal 1_000, found[:dated]
+  end
+
+  def test_a_short_name_is_compared_with_the_longest_of_those_it_may_be
+    full  = Array.new(People::MOST_ALIKE + 5) { |at| "Ann#{format("%02d", at)} Lee" }
+    found = People.persons([ *full.map { [ it, "Bo Chen" ] }, [ "A Lee", "Bo Chen" ] ])
+
+    assert_equal "A Lee", found["A Lee"] # several may be meant: it stays as written
+  end
+
+  def test_a_given_name_left_out_in_front_is_still_found
+    found = People.persons([ [ "F Nienke Boonstra", "Bo Chen" ], [ "Nienke Boonstra", "Bo Chen" ] ])
+
+    assert_equal "F Nienke Boonstra", found["Nienke Boonstra"]
+  end
+end
