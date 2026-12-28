@@ -109,17 +109,19 @@ export function address({ find, more }) {
 export function lines(answer, view) {
   const { authors, institutions, corrected, limit } = answer;
   const some = authors.values.length + institutions.values.length > 0;
-  const hidden = authors.large || authors.unchecked || institutions.large || institutions.long;
+  const left = authors.large ?? [];
+  const hidden = left.length || authors.unchecked || institutions.large || institutions.long || institutions.unchecked;
   return [
     corrected && h('p.quiet', `Nothing is called “${view.find}”. This is for “${corrected}”.`),
     group('authors', 'Authors', authors, view, [
-      authors.large && leftOut(authors.large, limit),
+      left.length > 0 && `These have more than ${plural(limit, 'document')} in this collection and cannot be chosen:`,
       authors.unchecked && 'Not every name that was found has been counted. Type more of it.',
-    ], authors.values.some(value => value.on) && graph(view)),
+    ], authors.values.some(value => value.on) && graph(view), left.length > 0 && leftLines(left)),
     group('institutions', 'Institutions', institutions, view, [
       institutions.too_many && !institutions.unlisted && `Narrow to ${plural(limit, 'document')} or fewer to see where the authors work.`,
       institutions.unlisted && 'Not all of these documents are listed, so where the authors work is not counted.',
       institutions.large && leftOut(institutions.large, limit),
+      institutions.unchecked && 'With search by meaning, what you typed is not counted as a place of work.',
       institutions.long && `Affiliations too long for an address, left out: ${count(institutions.long)}. Find a word of them.`,
     ]),
     !some && !hidden && (view.find || !institutions.too_many) && h('p.quiet', view.find ? `None of these documents has an author or institution called “${view.find}”.` : 'None of these documents says who wrote it.')
@@ -131,15 +133,20 @@ const leftOut = (number, limit) => `Left out, as a filter cannot hold them: ${co
 // The graph of the search that is narrowed by the author
 const graph = ({ context }) => h('p', h('a', { href: href({ tab: 'graph', query: context.query }) }, 'See them in the graph'));
 
-function group(name, title, { values, more }, view, notes, link) {
+// Who cannot be chosen: a name and its number, and nothing to click
+const leftLines = people => h('ul', people.map(person => h('li', h('span.value', { title: person.name }, h('span', person.name), h('span.num', number(person))))));
+
+const number = ({ count: documents, least }) => (least ? `at least ${count(documents)}` : count(documents));
+
+function group(name, title, { values, more }, view, notes, link, after) {
   const said = notes.filter(Boolean);
   if (!values.length && !said.length) return null;
   const longer = () => { view.more = name; refresh(view); };
-  return h('section', h('h4', title), h('ul', values.map(value => h('li', button(value, view)))), said.map(note => h('p.quiet', note)), link,
+  return h('section', h('h4', title), h('ul', values.map(value => h('li', button(value, view)))), said.map(note => h('p.quiet', note)), after, link,
     more && view.more !== name && h('button.btn.bare.more', { type: 'button', onclick: longer }, 'More'),
     more && view.more === name && h('p.quiet', `The first ${count(values.length)}. Find a name to see others.`));
 }
 
-const button = ({ name, count: documents, filter, on, words }, view) =>
+const button = ({ name, count: documents, least, filter, on, words }, view) =>
   h('button.value', { type: 'button', title: name, 'data-filter': filter, 'aria-pressed': String(on), onclick: () => view.context.narrow(filter) },
-    h('span', words ? `With “${capital(name)}”` : name), h('span.num', count(documents)));
+    h('span', words ? `With “${capital(name)}”` : name), h('span.num', number({ count: documents, least })));
