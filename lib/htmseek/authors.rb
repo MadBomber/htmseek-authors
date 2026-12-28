@@ -19,7 +19,7 @@ module Htmseek
 
     VIEWS = [
       View.new(id: "authors.people", slot: :search_panel, title: "Author or institution", script: "/plugins/authors/people.js"),
-      View.new(id: "authors.names", slot: :drawer, title: "Authors", script: "/plugins/authors/names.js", order: 10),
+      View.new(id: "authors.names", slot: :drawer, title: "Authors", script: "/plugins/authors/names.js", order: 10, replaces: "people"),
       View.new(id: "authors.teams", slot: :observatory, title: "Teams", script: "/plugins/authors/teams.js", order: 40)
     ].freeze
 
