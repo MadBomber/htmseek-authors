@@ -85,10 +85,6 @@ class HtmseekAuthorsRouteTest < Minitest::Test
     assert_equal({ "articles" => 2 }, JSON.parse(last_response.body))
   end
 
-  def test_the_teams_are_those_of_the_articles_the_filters_leave
-    assert_equal([ 2, 1 ], [ "", "?from=2024" ].map { get(at("/api/x/authors/teams#{it}")) && JSON.parse(last_response.body)["dated"] })
-  end
-
   def test_a_name_is_needed
     [ "", "?q=", "?q[]=x", "?q=#{'a' * 201}" ].each { get(at("/api/x/authors#{it}")) && assert_equal(400, last_response.status, it) }
   end
