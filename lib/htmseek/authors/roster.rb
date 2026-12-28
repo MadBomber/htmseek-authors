@@ -2,20 +2,9 @@
 
 module Htmseek
   class Authors
-    # spellings: every form of the name. places: article id => affiliations given there
-    Person = Data.define(:name, :spellings, :article_ids, :places) do
-      def brief = { name:, articles: article_ids.size }
-      def names = { name:, spellings: spellings - [ name ] }
-
-      # @yieldparam ids [Array<Integer>] articles that say where the person works
-      # @yieldreturn [Array<Integer>] the same in the order wanted
-      # @return [Array<String>] the affiliations in that order
-      def affiliations = yield(places.keys).flat_map { places[it] }.uniq
-
-      # @param texts [Set<String>] affiliations
-      # @return [Array<Array(Person, Integer, String)>] this person, an article and an affiliation given there
-      def places_among(texts) = places.flat_map { |id, given| [ self ].product([ id ], given.select { texts.include?(it) }) }
-    end
+    # spellings: every form of the name. places: article id => affiliations given there.
+    # doubled: a document names the person in two ways, so the counts of the spellings cannot be added up
+    Person = Data.define(:name, :spellings, :article_ids, :places, :doubled)
 
     # Who wrote the articles
     module Roster
@@ -38,7 +27,9 @@ module Htmseek
 
       # @param lines [Array<Byline>] of one person
       def person(name, lines)
-        Person.new(name:, spellings: lines.map(&:name).uniq, article_ids: lines.map(&:article_id).uniq, places: places(lines))
+        ids = lines.map(&:article_id)
+        once = ids.uniq
+        Person.new(name:, spellings: lines.map(&:name).uniq, article_ids: once, places: places(lines), doubled: once.size < ids.size)
       end
 
       # @return [Hash{Integer => Array<String>}] only the articles that say where the person works

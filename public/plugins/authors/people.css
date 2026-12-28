@@ -1,21 +1,14 @@
-/* The search by author or institution: people.js. .view-search is the core's. */
-.view-search .who { display: grid; grid-template-columns: minmax(210px, 270px) minmax(0, 1fr); gap: var(--s4) var(--s6, 40px); align-items: start; margin-top: var(--s5); }
-.view-search .who.single { grid-template-columns: minmax(0, 1fr); } .view-search .who > .empty, .view-search .who > .wait, .view-search .corrected { grid-column: 1 / -1; }
-.view-search .corrected { color: var(--ink-2); } .view-search .corrected strong { color: var(--ink); }
-.view-search .found h2 { display: flex; justify-content: space-between; align-items: baseline; padding-bottom: 6px; font-size: 14.5px; border-bottom: 1px solid var(--line-strong); } .view-search .found .choice + h2 { margin-top: var(--s4); }
-.view-search .found { max-height: 76vh; overflow-y: auto; } .view-search .who small { color: var(--ink-3); font-size: 12.5px; }
-.view-search .choice { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 1px 10px; align-items: baseline; padding: 8px 10px; color: var(--ink); text-decoration: none; border-bottom: 1px solid var(--line); }
-.view-search .choice:hover, .view-search .choice[aria-current] { background: var(--panel); } .view-search .choice[aria-current] { box-shadow: inset 2px 0 var(--link); }
-.view-search .choice .place { display: block; grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .view-search .found > p { padding: 8px 10px; font-size: 13px; }
-.view-search .person > header { display: grid; gap: 6px; } .view-search .person > header .do { margin-top: 6px; }
-.view-search .sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 var(--s6, 40px); }
-.view-search .piece { margin-top: var(--s5); } .view-search .piece h3 { padding-bottom: 6px; border-bottom: 1px solid var(--line-strong); }
-.view-search .interest { margin-top: var(--s3); } .view-search .interest h4 { margin-bottom: 4px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
-.view-search .row { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: var(--s3); padding: 2px 0; } .view-search .interest .row:has(.track) { grid-template-columns: minmax(0, 1fr) 72px 56px; } .view-search .row small { text-align: right; white-space: nowrap; }
-.view-search .track { height: 6px; } .view-search .track i { display: block; height: 100%; min-width: 2px; border-radius: 0 3px 3px 0; }
-.view-search .places { margin-top: 8px; display: grid; gap: 8px; color: var(--ink-2); font-size: 13.5px; } .view-search .piece .all { margin: 4px 0 0 -10px; min-height: 28px; padding: 0 10px; color: var(--link); font-size: 13px; }
-.view-search .articles li { border-bottom: 1px solid var(--line); }
-.view-search .found-article { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 0; align-items: baseline; width: 100%; padding: 9px 8px; background: none; border: 0; color: var(--ink); text-align: left; line-height: 1.42; } .view-search .found-article small { grid-column: 2; }
-.view-search .found-article:hover, .view-search .found-article[data-open] { background: var(--panel); } .view-search .found-article[data-open] { box-shadow: inset 2px 0 var(--link); }
-@container (max-width: 1000px) { .view-search .sides { grid-template-columns: minmax(0, 1fr); } .view-search .sides > :last-child { order: -1; } }
-@container (max-width: 760px) { .view-search .who { grid-template-columns: minmax(0, 1fr); } .view-search .found { max-height: 38vh; } }
+/* The authors and institutions below the column: people.js. Its lines look like the column's, also in
+   the comparison of searches, where the column's styles are not. */
+.people-panel form { display: flex; gap: 6px; margin-bottom: var(--s3); }
+.people-panel form .field { flex: 1; min-width: 0; width: 0; }
+.people-panel h4 { margin: var(--s3) 0 4px; font-size: 13px; font-weight: 500; color: var(--ink-2); }
+.people-panel .value { display: flex; justify-content: space-between; gap: var(--s3); width: 100%; min-height: 28px; padding: 3px 8px; background: none; border: 0; border-radius: 4px; text-align: left; overflow-wrap: anywhere; }
+.people-panel .value:hover { background: var(--hover); } .people-panel .value[aria-pressed=true] { background: color-mix(in oklab, var(--document) 22%, var(--field)); font-weight: 560; }
+.people-panel ul { margin: 0; padding: 0; list-style: none; }
+.people-panel .value span:first-child { display: -webkit-box; min-width: 0; overflow: hidden; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
+.people-panel .more { padding: 0 8px; color: var(--ink-2); }
+.people-panel .people-found { transition: opacity .15s; }
+.people-panel[data-waiting] .people-found { opacity: .5; }
+.people-panel[data-waiting] .num { visibility: hidden; }
+.people-panel .value .num { flex: none; color: var(--ink-2); }

@@ -1,0 +1,151 @@
+// The panel of authors and institutions: what it asks, and what it says of an answer
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
+
+const root = new URL('../../../', import.meta.url);
+registerHooks({ resolve: (name, context, next) => next(name.startsWith('/js/') ? new URL(`public${name}`, root).href : name, context) });
+
+class Element {
+  constructor(tag) { this.tag = tag; this.children = []; this.attributes = {}; }
+  append(...all) { this.children.push(...all); }
+  replaceChildren(...all) { this.children = all; }
+  setAttribute(name, value) { this.attributes[name] = String(value); }
+  removeAttribute(name) { delete this.attributes[name]; }
+  querySelectorAll() { return []; }
+  addEventListener(type, handler) { this[`on${type}`] = handler; }
+}
+globalThis.Node = Element;
+globalThis.document = {
+  getElementById: id => id === 'htmseek' ? { textContent: JSON.stringify({ collection: { slug: 'garden', path: '/c/garden' } }) } : null,
+  createElement: tag => new Element(tag), head: { append() {} }, createTextNode: text => text, addEventListener() {},
+  querySelector: () => null, querySelectorAll: () => [], body: { dataset: {} }, documentElement: { dataset: {} },
+};
+
+const { read } = await import('../../../public/js/query.js');
+const { address, lines, mount, update } = await import('../../../plugins/authors/public/plugins/authors/people.js');
+const text = node => typeof node === 'string' ? node : (node.children ?? []).map(text).join(' ');
+const said = (answer, view = { find: '', more: '' }) => lines(answer, view).map(text).join(' ');
+const none = { values: [], more: false };
+const answer = changes => ({ corrected: null, limit: 1000, authors: none, institutions: { ...none, too_many: false }, ...changes });
+
+test('the address carries what was typed and which list is long', () => {
+  assert.equal(address({ find: '', more: '' }), '/api/x/authors/people');
+  assert.equal(address({ find: 'Lee A', more: 'authors' }), '/api/x/authors/people?find=Lee+A&more=authors');
+});
+
+test('each name has its number, and words are said to be words', () => {
+  const made = said(answer({
+    authors: { values: [{ name: 'Ann Lee', count: 1200, filter: 'facet.authors.Ann Lee', on: false }], more: true },
+    institutions: { values: [{ name: 'oslo', count: 3, filter: 'facet.institution.oslo', on: false, words: true }], more: false, too_many: false },
+  }));
+  assert.match(made, /Authors.*Ann Lee.*1,200.*More.*Institutions.*With “Oslo”.*3/);
+});
+
+test('too many documents are no institution, and nothing found is said', () => {
+  assert.match(said(answer({ institutions: { ...none, too_many: true } })), /Narrow to 1,000 documents or fewer/);
+  assert.match(said(answer({})), /None of these documents says who wrote it/);
+  assert.match(said(answer({}), { find: 'zz', more: '' }), /called “zz”/);
+});
+
+test('too many to list and not all listed are two things, and what is left out is said', () => {
+  const made = said(answer({
+    authors: { ...none, large: 1, unchecked: true },
+    institutions: { ...none, too_many: true, unlisted: true, large: 2, long: 1 },
+  }));
+  assert.match(made, /Not all of these documents are listed/);
+  assert.match(made, /Not every name/);
+  assert.match(made, /more than 1,000 documents/);
+  assert.match(made, /too long for an address/);
+  assert.doesNotMatch(made, /Narrow to/);
+});
+
+// A panel on a search page: what is asked waits for the test to answer
+function panel(string, answered = true) {
+  const asked = [], element = new Element('div');
+  const context = (text, ready = true) => ({
+    item: null, query: read(text), answer: ready ? { meaning: { asked: read(text).meaning } } : null, narrow() {},
+    ask: path => new Promise((resolve, reject) => asked.push({ path, resolve, reject })),
+  });
+  const given = context(string, answered);
+  mount(element, given);
+  const root = () => element.children[0];
+  return {
+    asked, element, context,
+    waiting: () => 'data-waiting' in root().attributes,
+    shows: () => text(root().children[1]),
+    change: (text, ready) => update(element, context(text, ready)),
+    answers: (nth, name) => asked[nth].resolve(answer({ authors: { values: [{ name, count: 1, filter: `facet.authors.${name}`, on: false }], more: false } })),
+  };
+}
+const soon = () => new Promise(done => setImmediate(done));
+const aborted = () => Object.assign(new Error('stopped'), { name: 'AbortError' });
+
+test('nothing is asked before the search has its answer', async () => {
+  const made = panel('q=shade&m=1', false);
+  assert.equal(made.asked.length, 0);
+  assert.ok(made.waiting());
+  update(made.element, { ...made.context('q=shade&m=1'), answer: { meaning: { asked: false } } }); // the words alone
+  assert.equal(made.asked.length, 0);
+  made.change('q=shade&m=1');
+  assert.equal(made.asked.length, 1);
+  made.answers(0, 'Ann');
+  await soon();
+  assert.ok(!made.waiting());
+  assert.match(made.shows(), /Ann/);
+});
+
+test('an answer that was overtaken draws nothing', async () => {
+  const made = panel('q=a');
+  made.change('q=b');
+  made.answers(1, 'Bo');
+  await soon();
+  made.answers(0, 'Ann');
+  await soon();
+  assert.match(made.shows(), /Bo/);
+  assert.doesNotMatch(made.shows(), /Ann/);
+});
+
+test('another page or order asks nothing again, but for what was stopped', async () => {
+  const made = panel('q=a');
+  made.answers(0, 'Ann');
+  await soon();
+  made.change('q=a&p=2', false);
+  made.change('q=a&s=newest');
+  assert.equal(made.asked.length, 1);
+  assert.ok(!made.waiting());
+
+  made.change('q=b', false);
+  assert.ok(made.waiting());
+  made.change('q=b');
+  made.asked[1].reject(aborted()); // state.js stops it when the page is turned
+  made.change('q=b&p=2');
+  await soon();
+  assert.equal(made.asked.length, 3);
+  assert.ok(made.waiting());
+  made.answers(2, 'Bo');
+  await soon();
+  assert.ok(!made.waiting());
+});
+
+test('going back before the answer came leaves what was there', async () => {
+  const made = panel('q=a');
+  made.answers(0, 'Ann');
+  await soon();
+  made.change('q=b');
+  made.change('q=a');
+  assert.ok(!made.waiting());
+  made.answers(1, 'Bo');
+  await soon();
+  assert.match(made.shows(), /Ann/);
+});
+
+test('a chosen author leads to the graph of the search, and no other line does', () => {
+  const line = on => ({ name: 'Ann Lee', count: 1, filter: 'facet.authors.Ann Lee', on });
+  const view = { find: '', more: '', context: { query: read('f=facet.authors.Ann+Lee') } };
+  const links = node => typeof node === 'string' ? [] : [...(node.tag === 'a' ? [node.attributes.href ?? node.href] : []), ...(node.children ?? []).flatMap(links)];
+  const drawn = on => lines(answer({ authors: { values: [line(on)], more: false } }), view).flatMap(links);
+
+  assert.deepEqual(drawn(true), ['#/search/graph?f=facet.authors.Ann+Lee']);
+  assert.deepEqual(drawn(false), []);
+});
