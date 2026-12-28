@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "did_you_mean"
-%w[found people roster affiliations teams tally panel kept].each { require_relative "authors/#{it}" }
+%w[found people roster index affiliations teams tally panel kept].each { require_relative "authors/#{it}" }
 
 module Htmseek
   # Who wrote the documents and where they work, so that a search can be narrowed
@@ -12,7 +12,10 @@ module Htmseek
   # every affiliation that has all of the words.
   class Authors
     SMALL   = %w[a an and at for in of the].freeze
-    GUESSES = 4 # corrections tried for one word
+    # Correcting takes time for every word and every way to put the guesses together, and a visitor may ask for it
+    GUESSES   = 4  # corrections tried for one word
+    CORRECTED = 3  # misspelled words at most; with more nothing is corrected
+    TRIED     = 10 # ways to put the guesses together
 
     # A document that says who wrote it. people: Array<Htmseek::Person>
     Paper = Data.define(:id, :people) do
@@ -51,14 +54,6 @@ module Htmseek
         telling = words - SMALL
         telling.empty? ? words : telling
       end
-
-      # @param text [Array<String>] the words of a name or an affiliation
-      # @param how [Symbol] :== or :start_with?
-      # @return [Boolean] whether it has all of the words
-      def fits?(text, words, how) = words.all? { |word| text.any? { it.public_send(how, word) } }
-
-      # @return [Array<Array<String>>] the words of each way the person's name is written
-      def written(person) = person.spellings.map { name_words(it) }
     end
 
     # @return [Array<Person>]
@@ -71,7 +66,7 @@ module Htmseek
     def initialize(papers)
       @people       = Roster.people(papers)
       @spelled      = @people.flat_map { it.spellings.product([ it ]) }.to_h
-      @names        = @people.to_h { [ it, Authors.written(it) ] }
+      @names        = Index.new(@spelled.keys.to_h { [ it, Authors.name_words(it) ] })
       @affiliations = Affiliations.new(@people)
     end
 
@@ -102,6 +97,17 @@ module Htmseek
       exact.none? ? corrected(words) || exact : exact
     end
 
+    # @param words [Array<String>] of which some are not known
+    # @return [Array<Array<String>>] the words with those replaced by known ones, the likeliest first
+    def guesses(words)
+      unknown = words.uniq.reject { known?(it) }
+      return [] if unknown.empty? || unknown.size > CORRECTED
+
+      first, *rest = words.map { known?(it) ? [ [ it, 0 ] ] : spelled(it).each_with_index.to_a }
+      ways = first.product(*rest).sort_by { |way| way.sum(&:last) }.first(TRIED)
+      ways.map { |way| way.map(&:first) } - [ words ]
+    end
+
     private
 
     def match(words)
@@ -111,7 +117,7 @@ module Htmseek
 
     # @param how [Symbol] :== or :start_with?
     def matching(words, how)
-      people = @people.select { |person| @names[person].any? { Authors.fits?(it, words, how) } }
+      people = @names.fitting(words, how).map { @spelled[it] }.uniq
       Found.new(words:, corrected: false, people:, places: affiliations.that_fit(words, how))
     end
 
@@ -120,12 +126,13 @@ module Htmseek
       guesses(words).map { match(it) }.reject(&:none?).max_by(&:size)&.with(corrected: true)
     end
 
-    # @return [Array<Array<String>>] the words with unknown ones replaced by known ones
-    def guesses(words)
-      known        = (@names.values.flatten + affiliations.words).uniq
-      checker      = DidYouMean::SpellChecker.new(dictionary: known)
-      first, *rest = words.first(8).map { known.include?(it) ? [ it ] : checker.correct(it).first(GUESSES).presence || [ it ] }
-      first.product(*rest).first(200) - [ words ]
+    def known?(word) = @names.word?(word) || affiliations.word?(word)
+
+    # @return [Array<String>] the known words that may be meant; the word itself when there is none
+    def spelled(word)
+      @by_length ||= (@names.words | affiliations.words).group_by(&:size)
+      near = @by_length.values_at(*(word.size - 2..word.size + 2)).compact.flatten
+      DidYouMean::SpellChecker.new(dictionary: near).correct(word).first(GUESSES).presence || [ word ]
     end
   end
 end

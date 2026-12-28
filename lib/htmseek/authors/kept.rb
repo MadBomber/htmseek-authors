@@ -11,12 +11,16 @@ module Htmseek
       # Made on first use: the core's classes are not there when the plugin is loaded
       def kept = @kept ||= PerCollection.new { ResultSet::Asking::Kept.new }
 
-      # @return [Array<Paper>] of the documents that are not forgotten and say who wrote them
+      # @return [Array<Paper>] of the documents that can be found, not forgotten, and say who wrote them
       def papers(collection)
-        rows = HTM.db[:htmseek_documents].where(collection_id: collection.id, forgotten_at: nil)
+        rows = HTM.db[:htmseek_documents].where(collection_id: collection.id, forgotten_at: nil, id: remembered)
                   .select_map([ :id, Sequel.lit("details->'people'").as(:people) ])
         rows.filter_map { |id, people| paper(id, people.to_a) }
       end
+
+      # @return [Sequel::Dataset] the documents with a text in the memory. One that waits for its first
+      #   import is found by no search, so nobody is known by it
+      def remembered = HTM.db[:htmseek_versions].where(id: HTM.db[:htmseek_pieces].select(:version_id)).select(:document_id)
 
       # @param people [Array<Hash>] as a document keeps them
       # @return [Paper, nil] nil when it names nobody

@@ -13,7 +13,8 @@ function style() {
 
 export function mount(element, context) {
   style();
-  const view = { context, find: context.item?.q ?? '', more: '', turn: 0, failed: false, gone: false };
+  // answered: of what is shown; pending: of the question that is on its way; key: the search, without page and order
+  const view = { context, find: context.item?.q ?? '', more: '', turn: 0, key: null, answered: null, pending: null, gone: false };
   const input = h('input.field', { type: 'search', name: 'find', value: view.find, placeholder: 'Author or institution', 'aria-label': 'Author or institution', autocomplete: 'off', maxLength: 200 });
   const seek = () => { view.find = input.value.trim(); view.more = ''; refresh(view); };
   input.addEventListener('search', () => { if (!input.value && view.find) seek(); }); // the × of the field
@@ -21,20 +22,80 @@ export function mount(element, context) {
   view.panel = h('div.people-panel', h('form', { role: 'search', onsubmit: event => { event.preventDefault(); seek(); } }, input, h('button.btn', { type: 'submit' }, 'Find')), view.list);
   views.set(element, view);
   element.replaceChildren(view.panel);
-  return refresh(view);
+  return follow(view);
 }
 
 export function update(element, context) {
-  const view = views.get(element), before = view.context.query;
+  const view = views.get(element);
   view.context = context;
-  if (context.query.toString() === before.toString() && !view.failed) return undefined;
-  view.more = '';
-  return refresh(view);
+  return follow(view);
 }
 
 export function unmount(element) {
   const view = views.get(element);
   if (view) view.gone = true;
+}
+
+// What counts for the panel: a page or an order shows the same documents
+const search = query => query.sortedBy(null).toString();
+const wanted = view => JSON.stringify([search(view.context.query), view.find, view.more]);
+const question = view => JSON.stringify([view.context.query.toString(), view.find, view.more]);
+
+// On the search page the results are asked for first: they need the visitor's allowance more, and a model
+// reads the words once for both. Elsewhere there is no answer to wait for
+const ready = ({ item, answer, query }) => Boolean(item || answer && (!query.meaning || !query.words || answer.meaning?.asked));
+
+function follow(view) {
+  const key = search(view.context.query);
+  if (key !== view.key) { view.key = key; view.more = ''; }
+  if (wanted(view) === view.answered) { // what is shown is of this search, and what else was asked is not wanted
+    view.turn += 1;
+    view.pending = null;
+    return settle(view);
+  }
+  wait(view);
+  // state.js stops what runs when the address changes, also for another page; so the question is the whole query
+  return ready(view.context) && question(view) !== view.pending ? refresh(view) : undefined;
+}
+
+// Until its answer is there the names stay, without their numbers, and show what is chosen now
+function wait(view) {
+  view.panel.setAttribute('data-waiting', '');
+  view.panel.setAttribute('aria-busy', 'true');
+  mark(view);
+}
+
+function settle(view) {
+  view.panel.removeAttribute('data-waiting');
+  view.panel.removeAttribute('aria-busy');
+  mark(view);
+}
+
+function mark({ list, context }) {
+  for (const line of list.querySelectorAll('[data-filter]')) line.setAttribute('aria-pressed', String(context.query.has(line.dataset.filter)));
+}
+
+// An answer that was overtaken by a later question draws nothing
+async function refresh(view) {
+  wait(view);
+  const turn = ++view.turn, asked = wanted(view);
+  view.pending = question(view);
+  let shown, answered = asked;
+  try {
+    shown = lines(await view.context.ask(address(view)), view);
+  } catch (error) {
+    if (error.name === 'AbortError') { // update() asks again
+      if (turn === view.turn) view.pending = null;
+      return;
+    }
+    shown = [h('p.quiet', { role: 'alert' }, error.message)];
+    answered = null;
+  }
+  if (turn !== view.turn || view.gone) return;
+  view.pending = null;
+  view.answered = answered;
+  view.list.replaceChildren(...shown);
+  settle(view);
 }
 
 /** The address of the panel's answer. The query is added by ask() */
@@ -43,45 +104,34 @@ export function address({ find, more }) {
   return own ? `${PATH}?${own}` : PATH;
 }
 
-// Until its answer is there the names stay, without their numbers, and show what is chosen now.
-// An answer that was overtaken by a later question draws nothing.
-async function refresh(view) {
-  const turn = ++view.turn, { context } = view;
-  view.failed = false;
-  view.panel.setAttribute('data-waiting', '');
-  view.panel.setAttribute('aria-busy', 'true');
-  for (const line of view.list.querySelectorAll('[data-filter]')) line.setAttribute('aria-pressed', String(context.query.has(line.dataset.filter)));
-  let shown;
-  try {
-    shown = lines(await context.ask(address(view)), view);
-  } catch (error) {
-    if (error.name === 'AbortError') return; // the search is another one, and update() asks again
-    shown = [h('p.quiet', { role: 'alert' }, error.message)];
-    view.failed = true;
-  }
-  if (turn !== view.turn || view.gone) return;
-  view.list.replaceChildren(...shown);
-  view.panel.removeAttribute('data-waiting');
-  view.panel.removeAttribute('aria-busy');
-}
-
 /** @returns what the panel says of an answer */
 export function lines(answer, view) {
   const { authors, institutions, corrected, limit } = answer;
   const some = authors.values.length + institutions.values.length > 0;
+  const hidden = authors.large || authors.unchecked || institutions.large || institutions.long;
   return [
     corrected && h('p.quiet', `Nothing is called “${view.find}”. This is for “${corrected}”.`),
-    group('authors', 'Authors', authors, view),
-    group('institutions', 'Institutions', institutions, view,
-      institutions.too_many && h('p.quiet', `Narrow to ${plural(limit, 'document')} or fewer to see where the authors work.`)),
-    !some && !institutions.too_many && h('p.quiet', view.find ? `None of these documents has an author or institution called “${view.find}”.` : 'None of these documents says who wrote it.')
+    group('authors', 'Authors', authors, view, [
+      authors.large && leftOut(authors.large, limit),
+      authors.unchecked && 'Not every name that was found has been counted. Type more of it.',
+    ]),
+    group('institutions', 'Institutions', institutions, view, [
+      institutions.too_many && !institutions.unlisted && `Narrow to ${plural(limit, 'document')} or fewer to see where the authors work.`,
+      institutions.unlisted && 'Not all of these documents are listed, so where the authors work is not counted.',
+      institutions.large && leftOut(institutions.large, limit),
+      institutions.long && `Affiliations too long for an address, left out: ${count(institutions.long)}. Find a word of them.`,
+    ]),
+    !some && !hidden && (view.find || !institutions.too_many) && h('p.quiet', view.find ? `None of these documents has an author or institution called “${view.find}”.` : 'None of these documents says who wrote it.')
   ].filter(Boolean);
 }
 
-function group(name, title, { values, more }, view, note) {
-  if (!values.length && !note) return null;
+const leftOut = (number, limit) => `Left out, as a filter cannot hold them: ${count(number)} with more than ${plural(limit, 'document')} in this collection.`;
+
+function group(name, title, { values, more }, view, notes) {
+  const said = notes.filter(Boolean);
+  if (!values.length && !said.length) return null;
   const longer = () => { view.more = name; refresh(view); };
-  return h('section', h('h4', title), h('ul', values.map(value => h('li', button(value, view)))), note,
+  return h('section', h('h4', title), h('ul', values.map(value => h('li', button(value, view)))), said.map(note => h('p.quiet', note)),
     more && view.more !== name && h('button.btn.bare.more', { type: 'button', onclick: longer }, 'More'),
     more && view.more === name && h('p.quiet', `The first ${count(values.length)}. Find a name to see others.`));
 }

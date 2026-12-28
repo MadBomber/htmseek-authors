@@ -8,15 +8,19 @@ module Htmseek
       MORE       = 100 # of one list, when somebody asks for more
       CANDIDATES = 50  # affiliations at least whose documents are counted
 
+      # An institution before it is a line. count: nil when no filter holds it; words: whether these were typed
+      Place = Data.define(:name, :count, :words)
+
       # @param set [ResultSet]
       # @param authors [Authors] of the set's collection
       # @param find [String, nil] only those whose name has these words
       # @param more [String, nil] "authors" or "institutions": that list is the long one
       # @param limit [Integer] how many are shown otherwise
-      def initialize(set, authors, find: nil, more: nil, limit: 6)
+      # @param one_by_one [Integer] see Tally
+      def initialize(set, authors, find: nil, more: nil, limit: 6, one_by_one: Tally::COUNTED)
         @set   = set
         @found = (authors.find(find) if find)
-        @tally = Tally.new(set, authors)
+        @tally = Tally.new(set, authors, one_by_one:)
         @shown = Hash.new(limit).merge(more.to_s => MORE)
       end
 
@@ -27,30 +31,30 @@ module Htmseek
           suggestions: listed ? [] : @set.suggestions.map(&:to_h), authors: people, institutions: }
       end
 
-      # @return [Hash] values:, the chosen ones first, and more:
+      # @return [Hash] values:, the chosen ones first, more:, large: and unchecked: as Tally::Counted has them
       def people
-        chosen = chosen("authors")
-        taken  = chosen.map { @tally.name_of(it[:name]) }
-        rows   = found_people.reject { |name, _| taken.include?(name) }.map { |name, count| row("authors", name, count) }
-        Panel.list(chosen, rows, @shown["authors"])
+        chosen  = chosen("authors")
+        taken   = chosen.map { @tally.name_of(it[:name]) }
+        counted = @tally.people(@found&.people, @shown["authors"] + taken.size + 1)
+        rows    = counted.rows.reject { |name, _| taken.include?(name) }.map { |name, count| row("authors", name, count) }
+        { **Panel.list(chosen, rows.compact, @shown["authors"]), large: counted.large, unchecked: counted.unchecked }
       end
 
-      # @return [Hash] as people, and too_many: they cannot be counted
+      # @return [Hash] values: and more:; too_many: they cannot be counted, unlisted: although they are few;
+      #   large: and long: how many are left out, as no filter holds them or no address can say them
       def institutions
         chosen = chosen("institution")
-        return { values: chosen, more: false, too_many: true } unless @tally.listed?
-
-        taken = chosen.map(&Panel.method(:key))
-        rows  = [ *words_row, *affiliation_rows ].reject { taken.include?(Panel.key(it)) }
-        { **Panel.list(chosen, rows, @shown["institutions"]), too_many: false }
+        large, places = [ *words_place, *affiliation_places ].partition { !it.count }
+        rows   = places.select { it.count.positive? }.map { row("institution", it.name, it.count)&.merge(it.words ? { words: true } : {}) }
+        taken  = chosen.map(&Panel.method(:key))
+        listed = @tally.listed?
+        { **Panel.list(chosen, rows.compact.reject { taken.include?(Panel.key(it)) }, @shown["institutions"]),
+          too_many: !listed, unlisted: !listed && @set.total <= ResultSet::KEPT, large: large.size, long: rows.count(nil) }
       end
 
-      # @param rows [Array<Hash, nil>] those that are not chosen
+      # @param rows [Array<Hash>] those that are not chosen
       # @return [Hash] values: and more:
-      def self.list(chosen, rows, limit)
-        rows = rows.compact
-        { values: chosen + rows.first(limit), more: rows.size > limit }
-      end
+      def self.list(chosen, rows, limit) = { values: chosen + rows.first(limit), more: rows.size > limit }
 
       # @return [Array<String>] what tells two affiliations apart
       def self.key(row) = Authors.wanted(row[:name]).uniq.sort
@@ -66,29 +70,21 @@ module Htmseek
         { name:, count:, filter: filter.to_s, on: false } if filter.readable?
       end
 
-      # @return [Array<Array(String, Integer)>] those of the words, when some were typed
-      def found_people
-        counts = @tally.people
-        return counts unless @found
-
-        names = @found.people.map(&:name).to_set
-        counts.select { |name, _| names.include?(name) }
-      end
-
       # The institution of the words that were typed, however its affiliations are written
-      def words_row
+      def words_place
         return [] unless @found && @found.places.any?
 
         words = @found.words.join(" ")
-        count = @tally.institution(words)
-        count.positive? ? [ row("institution", words, count)&.merge(words: true) ].compact : []
+        [ Place.new(name: words, count: @tally.institution(words), words: true) ]
       end
 
-      # @return [Array<Hash>] the affiliations of the set's documents as they are written, the most first
-      def affiliation_rows
-        texts = @tally.affiliations(@found&.places, [ @shown["institutions"] * 2, CANDIDATES ].max)
-        rows  = texts.filter_map { row("institution", it, @tally.institution(it)) }
-        rows.sort_by { [ -it[:count], it[:name] ] }
+      # @return [Array<Place>] the affiliations of the set's documents as they are written, the most first
+      def affiliation_places
+        return [] unless @tally.listed?
+
+        texts  = @tally.affiliations(@found&.places, [ @shown["institutions"] * 2, CANDIDATES ].max)
+        places = texts.map { Place.new(name: it, count: @tally.institution(it), words: false) }
+        places.sort_by { [ -it.count.to_i, it.name ] }
       end
     end
   end

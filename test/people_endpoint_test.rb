@@ -1,9 +1,11 @@
 require "test_helper"
 require "support/accepts_a_query"
+require_relative "support/kept"
 
 # GET api/x/authors/people, and the two filters that the plugin declares
 class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
   include AcceptsAQuery
+  include SmallKept
 
   accepts_a_query "/api/x/authors/people"
 
@@ -41,6 +43,33 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
         chosen = [ string.presence, URI.encode_www_form(f: value["filter"]) ].compact.join("&")
         assert_equal value["count"], results(chosen)["total"], "#{string} then #{value["name"]}"
       end
+    end
+  end
+
+  test "above the limit of ids the number is still the total after choosing it" do
+    with_kept(2) do
+      [ "", "find=ptomey", "find=kansas", "find=ann", "find=donnelly" ].product([ "", "q=shade" ]).each do |find, narrowing|
+        get "/c/#{@place.slug}/api/x/authors/people?#{[ find, narrowing ].join("&")}"
+        values = response.parsed_body.values_at("authors", "institutions").flat_map { it["values"] }
+        assert response.parsed_body["too_many"]
+
+        values.each { assert_equal it["count"], results([ narrowing, URI.encode_www_form(f: it["filter"]) ].join("&"))["total"], "#{find} #{narrowing}: #{it["name"]}" }
+      end
+    end
+  end
+
+  test "above the limit of ids a name is found that HTM does not list" do
+    with_kept(1) do
+      get "/c/#{@place.slug}/api/x/authors/people?find=ann"
+
+      assert_equal [ [ "Ann Lee", 1 ] ], response.parsed_body["authors"]["values"].map { it.values_at("name", "count") }
+    end
+  end
+
+  test "what more documents are of than a filter holds is not offered" do
+    with_kept(1) do
+      values = people["institutions"]
+      assert_not_includes values["values"].map { it["name"] }, "University of Kansas"
     end
   end
 

@@ -53,6 +53,18 @@ class HtmseekAuthorsTest < Minitest::Test
     refute authors.find("crnic").corrected
   end
 
+  def test_at_most_a_few_words_are_corrected
+    assert authors.find("linda crinic instutute").corrected
+    refute authors.find("lnda crinic instutute colorad").corrected, "four misspelled words are not looked into"
+  end
+
+  def test_only_so_many_corrections_are_tried
+    words = %w[crinic instutute colorad]
+
+    assert_operator authors.guesses(words).size, :<=, Htmseek::Authors::TRIED
+    assert_equal %w[crnic institute colorado], authors.guesses(words).first
+  end
+
   def test_nothing_is_found_by_nothing
     assert_predicate authors.find("zzzqqq"), :none?
     assert_predicate authors.find("..."), :none?

@@ -8,8 +8,7 @@ class AuthorsPartsTest < Minitest::Test
   Person  = Authors::Person
   Found   = Authors::Found
 
-  def ann = @ann ||= Person.new(name: "Ann Lee", spellings: [ "A Lee", "Ann Lee" ], article_ids: [ 1, 2 ], places: { 1 => [ "Oslo", "Boston" ], 2 => [ "Oslo" ] })
-  def bo  = @bo ||= Person.new(name: "Bo", spellings: [ "Bo" ], article_ids: [ 2 ], places: { 2 => [ "Oslo" ] })
+  def bo = @bo ||= Person.new(name: "Bo", spellings: [ "Bo" ], article_ids: [ 2 ], places: { 2 => [ "Oslo" ] })
 
   def test_a_query_of_small_words_only_looks_for_them
     assert_equal %w[the of], Authors.wanted("the of")
@@ -18,12 +17,6 @@ class AuthorsPartsTest < Minitest::Test
 
   def test_a_name_also_has_its_initials_as_a_word
     assert_equal %w[joaquin m espinosa jm], Authors.name_words("Joaquín M Espinosa")
-  end
-
-  def test_a_person_gives_affiliations_in_the_order_asked_for
-    assert_equal [ "Oslo", "Boston" ], ann.affiliations(&:reverse)
-    assert_equal [ [ ann, 1, "Oslo" ], [ ann, 2, "Oslo" ] ], ann.places_among(Set["Oslo"])
-    assert_equal({ name: "Ann Lee", spellings: [ "A Lee" ] }, ann.names)
   end
 
   def test_what_was_found_is_counted
@@ -39,6 +32,12 @@ class AuthorsPartsTest < Minitest::Test
     names   = ->(*names, **places) { names.map { Htmseek::Person.new(name: it, places: places.fetch(it.to_sym, [])) } }
     people  = Authors::Roster.people([ article.new(1, names["Ann Lee", "Bo Li", "Ann Lee", "Ann Lee": [ "Oslo" ]]), article.new(2, names["A Lee", "Bo Li"]) ])
 
-    assert_equal [ [ "Ann Lee", [ "Ann Lee", "A Lee" ], [ 1, 2 ], { 1 => [ "Oslo" ] } ], [ "Bo Li", [ "Bo Li" ], [ 1, 2 ], {} ] ], people.map { it.to_h.values }
+    assert_equal [ [ "Ann Lee", [ "Ann Lee", "A Lee" ], [ 1, 2 ], { 1 => [ "Oslo" ] }, false ], [ "Bo Li", [ "Bo Li" ], [ 1, 2 ], {}, false ] ], people.map { it.to_h.values }
+  end
+  def test_a_document_that_names_a_person_twice_is_noted
+    line = ->(name) { Authors::Roster::Byline.new(article_id: 1, name:, places: []) }
+
+    assert Authors::Roster.person("Ann Lee", [ line.("Ann Lee"), line.("A Lee") ]).doubled
+    refute Authors::Roster.person("Ann Lee", [ line.("Ann Lee") ]).doubled
   end
 end
