@@ -85,11 +85,12 @@ module Htmseek
         { too_many: unlisted, unlisted: unlisted && @set.total <= ResultSet::KEPT, unchecked: @tally.unasked? && typed? }
       end
 
-      # What the search is narrowed by already: every document of the set has it
-      def chosen(key) = @set.query.filters_of(:facet, key).map { { name: it.value, count: @set.total, filter: it.to_s, on: true, **total_is } }
-
-      # The total of a set that has more documents than HTM was asked about is the least there is
-      def total_is = @set.exact? ? {} : { least: true }
+      # What the search is narrowed by already: every document of the set has it. The total of a set that has
+      # more documents than HTM was asked about is the least there is
+      def chosen(key)
+        total = { count: @set.total, **(@set.exact? ? {} : { least: true }) }
+        @set.query.filters_of(:facet, key).map { { name: it.value, **total, filter: it.to_s, on: true } }
+      end
 
       # @return [Hash, nil] nil when an address cannot say it
       def row(key, name, count)

@@ -40,16 +40,32 @@ module Htmseek
       # @return [Tally::Counted]
       def people(among, most)
         listing = @questions.spellings
-        counts  = listing.counts
-        names   = among ? among.map(&:name) : counts.keys.map { name_of(it) }.uniq
-        people  = ranked(names, counts).map { candidate(it, listing) }
+        people  = candidates(among, listing)
         return minimums(people, listing) if @questions.meaning?
 
         counted = exact(people, most)
         @questions.exact? ? counted : counted.with(least: people.map(&:name))
       end
 
+      # @param waiting [Array<Candidate>] all, in their order
+      # @param coming [Candidate, nil] the next one that can be chosen and was not asked about; nil: none is left
+      # @return [Array<Candidate>] those up to the last one that can be chosen and was asked about; all of
+      #   them when none is left
+      def self.reached(waiting, coming)
+        return waiting unless coming
+
+        before = waiting.take_while { !it.equal?(coming) }
+        before.first(before.rindex(&:held?).to_i)
+      end
+
       private
+
+      # @return [Array<Candidate>] those of the most listed documents first
+      def candidates(among, listing)
+        counts = listing.counts
+        names  = among ? among.map(&:name) : counts.keys.map { name_of(it) }.uniq
+        ranked(names, counts).map { candidate(it, listing) }
+      end
 
       def name_of(spelling) = @authors.person(spelling)&.name || spelling
 
@@ -67,7 +83,7 @@ module Htmseek
 
       # Those who can be chosen are taken in their order until as many as most may have documents; they are
       # asked about at once. Who turns out to have none makes room for the next. What is then left to ask is
-      # for those who cannot be chosen, see #refused. Whoever was passed over for want of room is said, also
+      # for those who cannot be chosen and are among the ones reached. Whoever was passed over is said, also
       # when the list is full: that one may have more documents than those in it
       def exact(waiting, most)
         offered = waiting.select(&:held?)
@@ -77,20 +93,9 @@ module Htmseek
           skipped ||= over
           rows.concat(found)
         end
-        refused = refused(waiting, offered.first, full: !wanted.positive?)
+        refused = Unlisted.reached(waiting, offered.first).reject(&:held?)
         found, _, over = asked(refused, refused.size, left)
         counted(rows + found, unchecked: skipped || over)
-      end
-
-      # @param waiting [Array<Candidate>] all, in their order
-      # @param coming [Candidate, nil] the next one that can be chosen and was not asked about
-      # @param full [Boolean] whether as many as were wanted can be chosen
-      # @return [Array<Candidate>] who cannot be chosen and comes before those that were not asked about; of a
-      #   full list, before the last one that was
-      def refused(waiting, coming, full:)
-        before = waiting.take_while { !it.equal?(coming) }
-        before = before.first(before.rindex(&:held?).to_i) if full
-        before.reject(&:held?)
       end
 
       # @param left [Integer] questions that may still be asked
