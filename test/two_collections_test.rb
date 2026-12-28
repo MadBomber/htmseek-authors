@@ -2,8 +2,6 @@ require "test_helper"
 
 # Two collections with a document each by the same person: neither counts the other's
 class AuthorsOfTwoCollectionsTest < ActionDispatch::IntegrationTest
-  teardown { Htmseek::Dataset.shelves.clear }
-
   test "a name is looked up in the collection alone" do
     books = %w[garden general].map do |domain|
       place = make_collection("#{domain} one", domain:)
@@ -11,10 +9,10 @@ class AuthorsOfTwoCollectionsTest < ActionDispatch::IntegrationTest
     end
 
     books.each do |book|
-      get at("/api/x/authors/count?q=Lee", book.collection)
-      assert_equal 1, JSON.parse(response.body)["articles"]
-      get at("/api/x/authors?q=Lee", book.collection)
-      assert_equal [ book.id ], JSON.parse(response.body)["shown"]["articles"].map { it["id"] }
+      get at("/api/x/authors/people?find=Lee", book.collection)
+      assert_equal [ [ "Ann Lee", 1 ] ], JSON.parse(response.body)["authors"]["values"].map { it.values_at("name", "count") }
+      get at("/api/results?f=facet.authors.Ann+Lee", book.collection)
+      assert_equal [ book.id ], JSON.parse(response.body)["hits"].map { it["id"] }
     end
   end
 end

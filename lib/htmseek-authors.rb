@@ -15,7 +15,7 @@ Htmseek.register("htmseek-authors", title: "Authors", role: "Who wrote the docum
   root = Pathname(__dir__).join("..").expand_path
 
   plugin.extension "authors", title: "Authors"
-  plugin.facets Htmseek::Authors::FACET
+  plugin.facets Htmseek::Authors::FACET, Htmseek::Authors::INSTITUTION
   plugin.views  Htmseek::Authors::VIEWS
   plugin.assets root.join("public")
   if defined?(Rails::Engine)

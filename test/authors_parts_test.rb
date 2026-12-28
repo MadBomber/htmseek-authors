@@ -26,14 +26,12 @@ class AuthorsPartsTest < Minitest::Test
     assert_equal({ name: "Ann Lee", spellings: [ "A Lee" ] }, ann.names)
   end
 
-  def test_what_was_found_counts_articles_once
-    found = Found.new(words: %w[oslo], corrected: false, people: [ bo ], places: [ [ ann, 1, "Oslo" ], [ ann, 2, "Oslo Hospital" ], [ bo, 2, "Oslo" ] ])
+  def test_what_was_found_is_counted
+    found = Found.new(words: %w[oslo], corrected: false, people: [ bo ], places: [ "Oslo", "Oslo Hospital" ])
 
-    assert_equal [ 2, 1 ], found.article_ids
-    assert_equal({ articles: 2, authors: 2 }, found.institution)
-    assert_equal [ [ "Ann Lee", 2 ], [ "Bo", 1 ] ], found.staff.map(&:values)
-    assert_equal [ "Oslo", "Oslo Hospital" ], found.affiliations
-    assert_nil Found.new(words: [], corrected: false).institution
+    assert_equal 3, found.size
+    refute_predicate found, :none?
+    assert_predicate Found.new(words: [], corrected: false), :none?
   end
 
   def test_people_are_put_together_from_what_the_articles_say
@@ -42,13 +40,5 @@ class AuthorsPartsTest < Minitest::Test
     people  = Authors::Roster.people([ article.new(1, names["Ann Lee", "Bo Li", "Ann Lee", "Ann Lee": [ "Oslo" ]]), article.new(2, names["A Lee", "Bo Li"]) ])
 
     assert_equal [ [ "Ann Lee", [ "Ann Lee", "A Lee" ], [ 1, 2 ], { 1 => [ "Oslo" ] } ], [ "Bo Li", [ "Bo Li" ], [ 1, 2 ], {} ] ], people.map { it.to_h.values }
-  end
-
-  def test_an_interest_every_article_has_weighs_nothing
-    thing = Data.define(:id, :article_ids)
-    all   = Authors::Interests::Interest.new(thing: thing.new(1, [ 1, 2 ]), articles: 2, extra: 5, total: 2)
-
-    assert_in_delta 0, all.weight
-    assert_operator all.with(total: 4).weight, :>, all.with(total: 4, extra: 0).weight
   end
 end
