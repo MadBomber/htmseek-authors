@@ -7,6 +7,32 @@ module Htmseek
     # they can be the same name and share a co-author.
     module People
       NAMED = 3 # authors that name a team
+      # Full names that one name is compared with. Every name of a surname against every other takes
+      # seconds for the authors of a thousand papers, so where more than these share a surname and a
+      # first initial, a name stays as it is written
+      MOST_ALIKE = 50
+
+      # The full names of one surname, by the initial they begin with and by their last given name. Two
+      # names that can be one share the first of these, or, when one leaves out a name in front, the second
+      class Full
+        def initialize
+          @initial = {}
+          @last    = {}
+        end
+
+        # @param key [Array(String, String)] see People.first_and_last
+        def add(name, key)
+          [ @initial, @last ].zip(key) { |index, part| (index[part] ||= []) << name if part }
+        end
+
+        # @return [Array<String>] those that may be what a name of this key is short for
+        def near(key)
+          first, last = [ @initial, @last ].zip(key).map { |index, part| index.fetch(part, []) }
+          return [] if first.size > MOST_ALIKE
+
+          last.size > MOST_ALIKE ? first : first | last
+        end
+      end
 
       module_function
 
@@ -37,14 +63,14 @@ module Htmseek
       # @param lists [Array<Array<String>>] the authors of each article
       # @return [Hash{String => String}] the longest form of each name
       def persons(lists)
-        beside = beside(lists)
+        beside = beside(lists).transform_values(&:to_set)
         beside.keys.group_by { surname(it) }.values.map { |names| one_person_each(names, beside) }.reduce({}, :merge)
       end
 
       # @return [Hash{String => Array<String>}] keys of the co-authors of each name
       def beside(lists)
         pairs = lists.flat_map { each_beside(it) }
-        pairs.group_by(&:first).transform_values { it.flat_map(&:last).uniq }
+        pairs.each_with_object({}) { |(name, others), found| (found[name] ||= Set.new).merge(others) }.transform_values(&:to_a)
       end
 
       # @param names [Array<String>] the authors of one article
@@ -58,11 +84,17 @@ module Htmseek
       # @param beside [Hash{String => Array<String>}] keys of the co-authors of each
       # @return [Hash{String => String}]
       def one_person_each(names, beside)
+        full = Full.new
         names.sort_by { [ -it.size, it ] }.each_with_object({}) do |name, found|
-          alike = alike(name, found.values.uniq, beside)
+          key   = first_and_last(name)
+          alike = alike(name, full.near(key), beside)
           found[name] = alike.one? ? alike.first : name
+          full.add(name, key) if found[name] == name
         end
       end
+
+      # @return [Array(String, String)] the initial of the first given name, and the last given name; nils without one
+      def first_and_last(name) = given(name).then { [ it.first&.[](0), it.last ] }
 
       # @return [Array<String>] the full names that +name+ may be short for
       def alike(name, full_names, beside)
@@ -71,8 +103,11 @@ module Htmseek
 
       # @return [String] the surname with what belongs to it: "de Weger"
       def family(name)  = name[/(?:\b[[:lower:]]+ )*\S+\z/].to_s
-      def surname(name) = name.unicode_normalize(:nfd).gsub(/[\u0300-\u036f]/, "").split.last.to_s.downcase
-      def given(name)   = name.unicode_normalize(:nfd).gsub(/[\u0300-\u036f.]/, "").split[0...-1].map(&:downcase)
+      def surname(name) = bare(name).split.last.to_s.downcase
+      def given(name)   = bare(name).delete(".").split[0...-1].map(&:downcase)
+
+      # @return [String] without accents. Most names have none, and taking them apart costs
+      def bare(name) = name.ascii_only? ? name : name.unicode_normalize(:nfd).gsub(/[\u0300-\u036f]/, "")
 
       # @return [String] surname and first initial: how a co-author is recognised
       def key(name) = "#{surname(name)} #{given(name).first.to_s[0]}"

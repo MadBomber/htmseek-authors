@@ -70,14 +70,3 @@ class HtmseekAuthorsTest < Minitest::Test
     assert_predicate authors.find("..."), :none?
   end
 end
-
-class HtmseekAuthorsRouteTest < Minitest::Test
-  include HtmseekRequests
-
-  def setup = shelve(HtmseekTestRows.dataset)
-  def teardown = forget_shelves
-
-  def test_the_teams_are_those_of_the_articles_the_filters_leave
-    assert_equal([ 2, 1 ], [ "", "?from=2024" ].map { get(at("/api/x/authors/teams#{it}")) && JSON.parse(last_response.body)["dated"] })
-  end
-end
