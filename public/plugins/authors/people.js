@@ -114,9 +114,9 @@ export function lines(answer, view) {
   return [
     corrected && h('p.quiet', `Nothing is called “${view.find}”. This is for “${corrected}”.`),
     group('authors', 'Authors', authors, view, [
-      left.length && `These have more than ${plural(limit, 'document')} in this collection and cannot be chosen:`,
+      left.length > 0 && `These have more than ${plural(limit, 'document')} in this collection and cannot be chosen:`,
       authors.unchecked && 'Not every name that was found has been counted. Type more of it.',
-    ], authors.values.some(value => value.on) && graph(view), left.length && leftLines(left)),
+    ], authors.values.some(value => value.on) && graph(view), left.length > 0 && leftLines(left)),
     group('institutions', 'Institutions', institutions, view, [
       institutions.too_many && !institutions.unlisted && `Narrow to ${plural(limit, 'document')} or fewer to see where the authors work.`,
       institutions.unlisted && 'Not all of these documents are listed, so where the authors work is not counted.',
