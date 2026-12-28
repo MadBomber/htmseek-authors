@@ -139,3 +139,13 @@ test('going back before the answer came leaves what was there', async () => {
   await soon();
   assert.match(made.shows(), /Ann/);
 });
+
+test('a chosen author leads to the graph of the search, and no other line does', () => {
+  const line = on => ({ name: 'Ann Lee', count: 1, filter: 'facet.authors.Ann Lee', on });
+  const view = { find: '', more: '', context: { query: read('f=facet.authors.Ann+Lee') } };
+  const links = node => typeof node === 'string' ? [] : [...(node.tag === 'a' ? [node.attributes.href ?? node.href] : []), ...(node.children ?? []).flatMap(links)];
+  const drawn = on => lines(answer({ authors: { values: [line(on)], more: false } }), view).flatMap(links);
+
+  assert.deepEqual(drawn(true), ['#/search/graph?f=facet.authors.Ann+Lee']);
+  assert.deepEqual(drawn(false), []);
+});

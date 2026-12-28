@@ -1,6 +1,7 @@
 // Who wrote what is searched, and where they work, below the column. The number
 // at a name is how many documents there are after choosing it; a click narrows
 // the search, and the find box looks for a name or an institution.
+import { href } from '/js/state.js';
 import { capital, count, h, plural } from '/js/ui.js';
 
 const PATH = '/api/x/authors/people';
@@ -114,7 +115,7 @@ export function lines(answer, view) {
     group('authors', 'Authors', authors, view, [
       authors.large && leftOut(authors.large, limit),
       authors.unchecked && 'Not every name that was found has been counted. Type more of it.',
-    ]),
+    ], authors.values.some(value => value.on) && graph(view)),
     group('institutions', 'Institutions', institutions, view, [
       institutions.too_many && !institutions.unlisted && `Narrow to ${plural(limit, 'document')} or fewer to see where the authors work.`,
       institutions.unlisted && 'Not all of these documents are listed, so where the authors work is not counted.',
@@ -127,11 +128,14 @@ export function lines(answer, view) {
 
 const leftOut = (number, limit) => `Left out, as a filter cannot hold them: ${count(number)} with more than ${plural(limit, 'document')} in this collection.`;
 
-function group(name, title, { values, more }, view, notes) {
+// The graph of the search that is narrowed by the author
+const graph = ({ context }) => h('p', h('a', { href: href({ tab: 'graph', query: context.query }) }, 'See them in the graph'));
+
+function group(name, title, { values, more }, view, notes, link) {
   const said = notes.filter(Boolean);
   if (!values.length && !said.length) return null;
   const longer = () => { view.more = name; refresh(view); };
-  return h('section', h('h4', title), h('ul', values.map(value => h('li', button(value, view)))), said.map(note => h('p.quiet', note)),
+  return h('section', h('h4', title), h('ul', values.map(value => h('li', button(value, view)))), said.map(note => h('p.quiet', note)), link,
     more && view.more !== name && h('button.btn.bare.more', { type: 'button', onclick: longer }, 'More'),
     more && view.more === name && h('p.quiet', `The first ${count(values.length)}. Find a name to see others.`));
 }
