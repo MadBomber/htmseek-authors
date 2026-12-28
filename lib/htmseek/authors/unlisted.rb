@@ -21,8 +21,9 @@ module Htmseek
         counts = spelling_counts
         sums   = counts.each_with_object(Hash.new(0)) { |(spelling, count), all| all[name_of(spelling)] += count }
         names  = among ? among.map(&:name) : sums.keys
-        held, large = names.partition { Tally.holds?(@authors.person_ids(it).to_a) }
-        held = held.sort_by { [ -sums.fetch(it, 0), -@authors.person_ids(it).to_a.size, it ] }
+        ids    = names.to_h { [ it, @authors.person_ids(it).to_a ] }
+          held, large = names.partition { Tally.holds?(ids[it]) }
+          held = held.sort_by { [ -sums.fetch(it, 0), -ids[it].size, it ] }
         asked(held, counts, most).with(large: large.size)
       end
 

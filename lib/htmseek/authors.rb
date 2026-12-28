@@ -63,7 +63,6 @@ module Htmseek
       @spelled      = @people.flat_map { it.spellings.product([ it ]) }.to_h
       @names        = Index.new(@spelled.keys.to_h { [ it, Authors.name_words(it) ] })
       @affiliations = Affiliations.new(@people)
-      @spelling     = Spelling.new([ @names, @affiliations ])
     end
 
     # @param name [String] any spelling
@@ -95,7 +94,7 @@ module Htmseek
 
     # @param words [Array<String>] of which some are not known
     # @return [Array<Array<String>>] see Spelling#guesses
-    def guesses(words) = @spelling.guesses(words)
+    def guesses(words) = Spelling.new([ @names, affiliations ]).guesses(words)
 
     private
 

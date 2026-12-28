@@ -9,7 +9,11 @@ module Htmseek
       CANDIDATES = 50  # affiliations at least whose documents are counted
 
       # An institution before it is a line. count: nil when no filter holds it; words: whether these were typed
-      Place = Data.define(:name, :count, :words)
+      Place = Data.define(:name, :count, :words) do
+        # @param line [Hash, nil] of the panel
+        # @return [Hash, nil] the line, which says when these were typed
+        def marked(line) = words ? line&.merge(words: true) : line
+      end
 
       # @param set [ResultSet]
       # @param authors [Authors] of the set's collection
@@ -45,7 +49,7 @@ module Htmseek
       #   large: and long: how many are left out, as no filter holds them or no address can say them
       def institutions
         places, large = [ *words_place, *affiliation_places ].partition(&:count)
-        rows = places.select { it.count.positive? }.map { place_row(it) }
+        rows = places.select { it.count.positive? }.map { it.marked(row("institution", it.name, it.count)) }
         { **institution_list(rows.compact), **uncounted, large: large.size, long: rows.count(nil) }
       end
 
@@ -67,12 +71,6 @@ module Htmseek
       def uncounted
         unlisted = !@tally.listed?
         { too_many: unlisted, unlisted: unlisted && @set.total <= ResultSet::KEPT }
-      end
-
-      # @return [Hash, nil] nil when an address cannot say it
-      def place_row(place)
-        line = row("institution", place.name, place.count)
-        place.words ? line&.merge(words: true) : line
       end
 
       # What the search is narrowed by already: every document of the set has it

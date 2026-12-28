@@ -33,8 +33,7 @@ module Htmseek
 
       # @return [Array<String>] the known words that may be meant; the word itself when there is none
       def spelled(word)
-        size = word.size
-        near = by_length.values_at(*(size - 2..size + 2)).compact.flatten
+        near = by_length.select { |size, _| (size - word.size).abs <= 2 }.values.flatten
         DidYouMean::SpellChecker.new(dictionary: near).correct(word).first(GUESSES).presence || [ word ]
       end
 
