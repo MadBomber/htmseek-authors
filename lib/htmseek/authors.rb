@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require "did_you_mean"
-%w[found people roster teams panel kept].each { require_relative "authors/#{it}" }
+%w[found people roster affiliations teams tally panel kept].each { require_relative "authors/#{it}" }
 
 module Htmseek
   # Who wrote the documents and where they work, so that a search can be narrowed
@@ -51,19 +51,28 @@ module Htmseek
         telling = words - SMALL
         telling.empty? ? words : telling
       end
+
+      # @param text [Array<String>] the words of a name or an affiliation
+      # @param how [Symbol] :== or :start_with?
+      # @return [Boolean] whether it has all of the words
+      def fits?(text, words, how) = words.all? { |word| text.any? { it.public_send(how, word) } }
+
+      # @return [Array<Array<String>>] the words of each way the person's name is written
+      def written(person) = person.spellings.map { name_words(it) }
     end
 
     # @return [Array<Person>]
     attr_reader :people
 
+    # @return [Affiliations]
+    attr_reader :affiliations
+
     # @param papers [Array<#id, #people, #authors>]
     def initialize(papers)
-      @people  = Roster.people(papers)
-      @spelled = @people.flat_map { |person| person.spellings.map { [ it, person ] } }.to_h
-      @names   = @people.to_h { |person| [ person, person.spellings.map { Authors.name_words(it) } ] }
-      @places  = @people.flat_map { it.places.flat_map { |id, texts| texts.map { |text| [ text, id ] } } }
-                        .group_by(&:first).transform_values { |pairs| pairs.map(&:last).uniq }
-      @texts   = @places.keys.to_h { [ it, Authors.words(it) ] }
+      @people       = Roster.people(papers)
+      @spelled      = @people.flat_map { it.spellings.product([ it ]) }.to_h
+      @names        = @people.to_h { [ it, Authors.written(it) ] }
+      @affiliations = Affiliations.new(@people)
     end
 
     # @param name [String] any spelling
@@ -79,12 +88,9 @@ module Htmseek
       words = self.class.wanted(text)
       return if words.empty?
 
-      ids = affiliated(words).flat_map { @places[it] }.uniq.sort
+      ids = affiliations.documents(words)
       ids unless ids.empty?
     end
-
-    # @return [Hash{String => Array<Integer>}] each affiliation and the documents it is given in
-    def affiliations = @places
 
     # @param query [String]
     # @return [Found] whole words first, then beginnings of words, then words spelled alike
@@ -103,22 +109,11 @@ module Htmseek
       whole.none? ? matching(words, :start_with?) : whole
     end
 
-    # @return [Array<String>] the affiliations with whole words, else with beginnings of them
-    def affiliated(words)
-      whole = texts_that_fit(words, :==)
-      whole.empty? ? texts_that_fit(words, :start_with?) : whole
-    end
-
-    def texts_that_fit(words, how) = @texts.select { |_, text| fits?(text, words, how) }.keys
-
     # @param how [Symbol] :== or :start_with?
     def matching(words, how)
-      people = @people.select { |person| @names[person].any? { fits?(it, words, how) } }
-      Found.new(words:, corrected: false, people:, places: texts_that_fit(words, how))
+      people = @people.select { |person| @names[person].any? { Authors.fits?(it, words, how) } }
+      Found.new(words:, corrected: false, people:, places: affiliations.that_fit(words, how))
     end
-
-    # @param text [Array<String>] the words of a name or an affiliation
-    def fits?(text, words, how) = words.all? { |word| text.any? { it.public_send(how, word) } }
 
     # @return [Found, nil] by the guess that finds the most
     def corrected(words)
@@ -127,7 +122,7 @@ module Htmseek
 
     # @return [Array<Array<String>>] the words with unknown ones replaced by known ones
     def guesses(words)
-      known        = (@names.values.flatten + @texts.values.flatten).uniq
+      known        = (@names.values.flatten + affiliations.words).uniq
       checker      = DidYouMean::SpellChecker.new(dictionary: known)
       first, *rest = words.first(8).map { known.include?(it) ? [ it ] : checker.correct(it).first(GUESSES).presence || [ it ] }
       first.product(*rest).first(200) - [ words ]

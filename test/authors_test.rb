@@ -41,8 +41,8 @@ class HtmseekAuthorsTest < Minitest::Test
   end
 
   def test_each_affiliation_knows_its_documents
-    assert_equal [ 1 ], authors.affiliations[CRNIC]
-    assert_equal 3, authors.affiliations.size
+    assert_equal [ 1 ], authors.affiliations.to_h[CRNIC]
+    assert_equal 3, authors.affiliations.to_h.size
   end
 
   def test_a_misspelled_word_is_corrected_only_when_nothing_has_it
