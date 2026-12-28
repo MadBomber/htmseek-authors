@@ -53,8 +53,25 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
         values = response.parsed_body.values_at("authors", "institutions").flat_map { it["values"] }
         assert response.parsed_body["too_many"]
 
+        assert_not_empty values, "#{find} #{narrowing}"
         values.each { assert_equal it["count"], results([ narrowing, URI.encode_www_form(f: it["filter"]) ].join("&"))["total"], "#{find} #{narrowing}: #{it["name"]}" }
       end
+    end
+  end
+
+  test "above the limit of ids a document that names a person twice counts once" do
+    source = make_source("twice", collection: @place)
+    [ [ "Lauren T Ptomey", "L T Ptomey" ], [], [] ].each.with_index(4) do |names, key|
+      remember_document(key.to_s, collection: @place, source:, title: "Book #{key}", text: "Shade number #{key}.",
+                        details: { "people" => names.map { { "name" => it } } })
+    end
+
+    with_kept(5) do
+      get "/c/#{@place.slug}/api/x/authors/people?find=ptomey&q=shade"
+
+      assert response.parsed_body["too_many"]
+      assert_equal [ [ "Lauren T Ptomey", 3 ] ], response.parsed_body["authors"]["values"].map { it.values_at("name", "count") }
+      assert_equal 3, results("q=shade&f=facet.authors.L+T+Ptomey")["total"]
     end
   end
 

@@ -111,6 +111,16 @@ class AuthorsPanelTest < Minitest::Test
     end
   end
 
+  def test_names_that_have_no_document_in_the_set_do_not_end_the_search_for_one_that_has
+    firsts = %w[Ada Bea Cal Dot Eve Fay Gus Hal Ian Joy Kim Lou]
+    wangs  = Htmseek::Authors.new(firsts.map.with_index(1) { |first, id| paper(id, "#{first} Wang" => nil) })
+    left   = firsts.to_h { [ "#{it} Wang", it == "Hal" ? 3 : 0 ] }
+    asked  = ->(**options) { with_kept(2) { Htmseek::Authors::Panel.new(set([ 1 ], whole: false, counted: { "X" => 9, "Y" => 8 }, left:), wangs, find: "wang", **options).people } }
+
+    assert_equal [ [ [ "Hal Wang", 3 ] ], false ], asked.().then { [ shown(it), it[:unchecked] ] }
+    assert_equal [ [], true ], asked.(one_by_one: 7).then { [ shown(it), it[:unchecked] ] }, "the budget ends before Hal"
+  end
+
   def test_only_so_many_are_counted_one_by_one_and_it_is_said
     with_kept(2) do
       found = panel([ 1 ], whole: false, find: "ann", counted: { "X" => 9, "Y" => 8 }, one_by_one: 0)

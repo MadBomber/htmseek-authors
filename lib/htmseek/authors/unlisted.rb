@@ -48,6 +48,8 @@ module Htmseek
         counts.transform_keys(&:to_s)
       end
 
+      # A name without a document in the set is no row: it does not count toward most
+      #
       # @return [Tally::Counted] of the first of these names that have documents, as many as most
       def asked(names, counts, most)
         left, rows, unchecked = @one_by_one, [], false
@@ -58,9 +60,10 @@ module Htmseek
           next unchecked = true if !count && left.zero?
 
           left -= 1 unless count
-          rows << [ name, count || total_with("authors", name) ]
+          count ||= total_with("authors", name)
+          rows << [ name, count ] if count.positive?
         end
-        Tally::Counted.new(rows: Tally.ranked(rows.select { |_, count| count.positive? }), large: 0, unchecked:)
+        Tally::Counted.new(rows: Tally.ranked(rows), large: 0, unchecked:)
       end
 
       # Without asking about the name: of the whole collection, every document of the person counts. Otherwise
