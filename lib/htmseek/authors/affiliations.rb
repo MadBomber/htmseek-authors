@@ -20,14 +20,14 @@ module Htmseek
       # @return [Boolean]
       def word?(word) = @index.word?(word)
 
-      # @param how [Symbol] :== or :start_with?
+      # @param how [Symbol] see Index#fitting
       # @return [Array<String>] the affiliations that have all of the words
       def that_fit(wanted, how) = @index.fitting(wanted, how)
 
       # @return [Array<Integer>] the documents of those with whole words, else with beginnings of them
       def documents(wanted)
-        texts = that_fit(wanted, :==)
-        texts = that_fit(wanted, :start_with?) if texts.empty?
+        texts = that_fit(wanted, :whole_word)
+        texts = that_fit(wanted, :beginning) if texts.empty?
         texts.flat_map { @given[it] }.uniq.sort
       end
     end

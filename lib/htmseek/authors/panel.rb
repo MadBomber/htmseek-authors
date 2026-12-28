@@ -34,22 +34,19 @@ module Htmseek
       # @return [Hash] values:, the chosen ones first, more:, large: and unchecked: as Tally::Counted has them
       def people
         chosen  = chosen("authors")
+        shown   = @shown["authors"]
         taken   = chosen.map { @tally.name_of(it[:name]) }
-        counted = @tally.people(@found&.people, @shown["authors"] + taken.size + 1)
+        counted = @tally.people(@found&.people, shown + taken.size + 1)
         rows    = counted.rows.reject { |name, _| taken.include?(name) }.map { |name, count| row("authors", name, count) }
-        { **Panel.list(chosen, rows.compact, @shown["authors"]), large: counted.large, unchecked: counted.unchecked }
+        { **Panel.list(chosen, rows.compact, shown), large: counted.large, unchecked: counted.unchecked }
       end
 
       # @return [Hash] values: and more:; too_many: they cannot be counted, unlisted: although they are few;
       #   large: and long: how many are left out, as no filter holds them or no address can say them
       def institutions
-        chosen = chosen("institution")
-        large, places = [ *words_place, *affiliation_places ].partition { !it.count }
-        rows   = places.select { it.count.positive? }.map { row("institution", it.name, it.count)&.merge(it.words ? { words: true } : {}) }
-        taken  = chosen.map(&Panel.method(:key))
-        listed = @tally.listed?
-        { **Panel.list(chosen, rows.compact.reject { taken.include?(Panel.key(it)) }, @shown["institutions"]),
-          too_many: !listed, unlisted: !listed && @set.total <= ResultSet::KEPT, large: large.size, long: rows.count(nil) }
+        places, large = [ *words_place, *affiliation_places ].partition(&:count)
+        rows = places.select { it.count.positive? }.map { place_row(it) }
+        { **institution_list(rows.compact), **uncounted, large: large.size, long: rows.count(nil) }
       end
 
       # @param rows [Array<Hash>] those that are not chosen
@@ -60,6 +57,23 @@ module Htmseek
       def self.key(row) = Authors.wanted(row[:name]).uniq.sort
 
       private
+
+      def institution_list(rows)
+        chosen = chosen("institution")
+        taken  = chosen.map(&Panel.method(:key))
+        Panel.list(chosen, rows.reject { taken.include?(Panel.key(it)) }, @shown["institutions"])
+      end
+
+      def uncounted
+        unlisted = !@tally.listed?
+        { too_many: unlisted, unlisted: unlisted && @set.total <= ResultSet::KEPT }
+      end
+
+      # @return [Hash, nil] nil when an address cannot say it
+      def place_row(place)
+        line = row("institution", place.name, place.count)
+        place.words ? line&.merge(words: true) : line
+      end
 
       # What the search is narrowed by already: every document of the set has it
       def chosen(key) = @set.query.filters_of(:facet, key).map { { name: it.value, count: @set.total, filter: it.to_s, on: true } }

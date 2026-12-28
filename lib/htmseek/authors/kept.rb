@@ -20,7 +20,10 @@ module Htmseek
 
       # @return [Sequel::Dataset] the documents with a text in the memory. One that waits for its first
       #   import is found by no search, so nobody is known by it
-      def remembered = HTM.db[:htmseek_versions].where(id: HTM.db[:htmseek_pieces].select(:version_id)).select(:document_id)
+      def remembered
+        db = HTM.db
+        db[:htmseek_versions].where(id: db[:htmseek_pieces].select(:version_id)).select(:document_id)
+      end
 
       # @param people [Array<Hash>] as a document keeps them
       # @return [Paper, nil] nil when it names nobody

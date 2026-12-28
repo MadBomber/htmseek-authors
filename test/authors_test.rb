@@ -61,7 +61,7 @@ class HtmseekAuthorsTest < Minitest::Test
   def test_only_so_many_corrections_are_tried
     words = %w[crinic instutute colorad]
 
-    assert_operator authors.guesses(words).size, :<=, Htmseek::Authors::TRIED
+    assert_operator authors.guesses(words).size, :<=, Htmseek::Authors::Spelling::TRIED
     assert_equal %w[crnic institute colorado], authors.guesses(words).first
   end
 

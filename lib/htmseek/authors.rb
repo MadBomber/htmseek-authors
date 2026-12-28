@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-require "did_you_mean"
-%w[found people roster index affiliations teams tally panel kept].each { require_relative "authors/#{it}" }
+%w[found people roster index spelling affiliations teams tally unlisted panel kept].each { require_relative "authors/#{it}" }
 
 module Htmseek
   # Who wrote the documents and where they work, so that a search can be narrowed
@@ -12,10 +11,6 @@ module Htmseek
   # every affiliation that has all of the words.
   class Authors
     SMALL   = %w[a an and at for in of the].freeze
-    # Correcting takes time for every word and every way to put the guesses together, and a visitor may ask for it
-    GUESSES   = 4  # corrections tried for one word
-    CORRECTED = 3  # misspelled words at most; with more nothing is corrected
-    TRIED     = 10 # ways to put the guesses together
 
     # A document that says who wrote it. people: Array<Htmseek::Person>
     Paper = Data.define(:id, :people) do
@@ -68,6 +63,7 @@ module Htmseek
       @spelled      = @people.flat_map { it.spellings.product([ it ]) }.to_h
       @names        = Index.new(@spelled.keys.to_h { [ it, Authors.name_words(it) ] })
       @affiliations = Affiliations.new(@people)
+      @spelling     = Spelling.new([ @names, @affiliations ])
     end
 
     # @param name [String] any spelling
@@ -98,24 +94,17 @@ module Htmseek
     end
 
     # @param words [Array<String>] of which some are not known
-    # @return [Array<Array<String>>] the words with those replaced by known ones, the likeliest first
-    def guesses(words)
-      unknown = words.uniq.reject { known?(it) }
-      return [] if unknown.empty? || unknown.size > CORRECTED
-
-      first, *rest = words.map { known?(it) ? [ [ it, 0 ] ] : spelled(it).each_with_index.to_a }
-      ways = first.product(*rest).sort_by { |way| way.sum(&:last) }.first(TRIED)
-      ways.map { |way| way.map(&:first) } - [ words ]
-    end
+    # @return [Array<Array<String>>] see Spelling#guesses
+    def guesses(words) = @spelling.guesses(words)
 
     private
 
     def match(words)
-      whole = matching(words, :==)
-      whole.none? ? matching(words, :start_with?) : whole
+      whole = matching(words, :whole_word)
+      whole.none? ? matching(words, :beginning) : whole
     end
 
-    # @param how [Symbol] :== or :start_with?
+    # @param how [Symbol] see Index#fitting
     def matching(words, how)
       people = @names.fitting(words, how).map { @spelled[it] }.uniq
       Found.new(words:, corrected: false, people:, places: affiliations.that_fit(words, how))
@@ -124,15 +113,6 @@ module Htmseek
     # @return [Found, nil] by the guess that finds the most
     def corrected(words)
       guesses(words).map { match(it) }.reject(&:none?).max_by(&:size)&.with(corrected: true)
-    end
-
-    def known?(word) = @names.word?(word) || affiliations.word?(word)
-
-    # @return [Array<String>] the known words that may be meant; the word itself when there is none
-    def spelled(word)
-      @by_length ||= (@names.words | affiliations.words).group_by(&:size)
-      near = @by_length.values_at(*(word.size - 2..word.size + 2)).compact.flatten
-      DidYouMean::SpellChecker.new(dictionary: near).correct(word).first(GUESSES).presence || [ word ]
     end
   end
 end

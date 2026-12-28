@@ -8,7 +8,7 @@ class AuthorsPartsTest < Minitest::Test
   Person  = Authors::Person
   Found   = Authors::Found
 
-  def bo = @bo ||= Person.new(name: "Bo", spellings: [ "Bo" ], article_ids: [ 2 ], places: { 2 => [ "Oslo" ] })
+  def bo = @bo ||= Person.new(name: "Bo", spellings: [ "Bo" ], article_ids: [ 2 ], places: { 2 => [ "Oslo" ] }, doubled: false)
 
   def test_a_query_of_small_words_only_looks_for_them
     assert_equal %w[the of], Authors.wanted("the of")

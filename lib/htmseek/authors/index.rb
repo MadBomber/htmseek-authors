@@ -19,22 +19,27 @@ module Htmseek
       # @return [Boolean]
       def word?(word) = @having.key?(word)
 
-      # @param how [Symbol] :== for whole words, :start_with? for beginnings
+      # @param how [Symbol] :whole_word, or :beginning for words that begin so
       # @return [Array<Object>] the keys of the things that have all of the words
       def fitting(wanted, how)
-        fewest, *others = wanted.uniq.map { how == :== ? @having.fetch(it, NONE) : beginning(it) }.sort_by(&:size)
+        fewest, *others = wanted.uniq.map { send(how, it) }.sort_by(&:size)
         fewest.to_a.select { |key| others.all? { it.include?(key) } }
       end
 
       private
 
+      # @return [Set] the things with the word
+      def whole_word(word) = @having.fetch(word, NONE)
+
       # @return [Set] the things with a word that begins so
       def beginning(start)
-        from = @words.bsearch_index { it >= start } || @words.size
-        (from...@words.size).each_with_object(Set.new) do |at, found|
-          break found unless @words[at].start_with?(start)
+        size = @words.size
+        from = @words.bsearch_index { it >= start } || size
+        (from...size).each_with_object(Set.new) do |at, found|
+          word = @words[at]
+          break found unless word.start_with?(start)
 
-          found.merge(@having[@words[at]])
+          found.merge(@having[word])
         end
       end
     end

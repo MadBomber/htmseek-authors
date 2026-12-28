@@ -4,9 +4,7 @@ module Htmseek
   class Authors
     # spellings: every form of the name. places: article id => affiliations given there.
     # doubled: a document names the person in two ways, so the counts of the spellings cannot be added up
-    Person = Data.define(:name, :spellings, :article_ids, :places, :doubled) do
-      def initialize(doubled: false, **) = super
-    end
+    Person = Data.define(:name, :spellings, :article_ids, :places, :doubled)
 
     # Who wrote the articles
     module Roster
@@ -30,7 +28,8 @@ module Htmseek
       # @param lines [Array<Byline>] of one person
       def person(name, lines)
         ids = lines.map(&:article_id)
-        Person.new(name:, spellings: lines.map(&:name).uniq, article_ids: ids.uniq, places: places(lines), doubled: ids.uniq.size < ids.size)
+        once = ids.uniq
+        Person.new(name:, spellings: lines.map(&:name).uniq, article_ids: once, places: places(lines), doubled: once.size < ids.size)
       end
 
       # @return [Hash{Integer => Array<String>}] only the articles that say where the person works
