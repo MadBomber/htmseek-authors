@@ -28,13 +28,18 @@ module Htmseek
       #   share no author with another; dated: all that have a date; authors: distinct people; and
       #   where documents have more than +most+ authors, cut: how many, and most:
       def of(articles, most: MOST_AUTHORS)
-        dated = articles.select(&:date)
-        cut   = dated.count { it.authors.size > most }
-        many  = cut.positive?
-        dated = dated.map { first_authors(it, most) } if many
+        dated, said = paired(articles.select(&:date), most)
         teams, authors = People.teams(dated).values_at(:teams, :authors)
         sizes = teams.map { it[:articles].size }
-        { rows: teams.zip(sizes).filter_map { |team, size| team if size >= LEAST }, alone: sizes.count(1), dated: dated.size, authors:, **({ cut:, most: } if many) }
+        { rows: teams.zip(sizes).filter_map { |team, size| team if size >= LEAST }, alone: sizes.count(1), dated: dated.size, authors:, **said }
+      end
+
+      # @return [Array(Array, Hash)] the articles with at most +most+ authors each, and what was cut: cut: and most:
+      def paired(articles, most)
+        cut = articles.count { it.authors.size > most }
+        return [ articles, {} ] if cut.zero?
+
+        [ articles.map { first_authors(it, most) }, { cut:, most: } ]
       end
 
       def first_authors(article, most) = Writing.new(id: article.id, date: article.date, title: article.title, authors: article.authors.first(most))
