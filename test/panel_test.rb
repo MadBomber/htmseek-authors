@@ -8,9 +8,11 @@ class AuthorsPanelTest < Minitest::Test
   include SmallKept
 
   # A result set as far as the panel looks at it. inside: its documents, for a question by document_id;
-  # left: filter => how many documents are left by it; asked: what was asked beside the spellings
-  Listed = Data.define(:ids, :query, :whole, :counted, :left, :inside, :capped, :asked) do
+  # left: filter => how many documents are left by it; asked: what was asked beside the spellings; cut: whether
+  # there are more documents than it has
+  Listed = Data.define(:ids, :query, :whole, :counted, :left, :inside, :capped, :asked, :cut) do
     def complete?    = whole
+    def exact?       = !cut
     def total        = ids.size
     def suggestions  = []
 
@@ -45,13 +47,13 @@ class AuthorsPanelTest < Minitest::Test
   def paper(id, people) = Htmseek::Authors::Paper.new(id:, people: people.map { |name, places| Htmseek::Person.new(name:, places: Array(places)) })
 
   # A set that is not listed in full is one that is narrowed by years
-  def set(ids, string = "", whole: true, counted: {}, left: {}, inside: [], capped: false, asked: [])
+  def set(ids, string = "", whole: true, counted: {}, left: {}, inside: [], capped: false, asked: [], cut: false)
     string = "y=2000-" if string.empty? && !whole
-    Listed.new(ids:, query: Htmseek::Query.read(string), whole:, counted:, left:, inside:, capped:, asked:)
+    Listed.new(ids:, query: Htmseek::Query.read(string), whole:, counted:, left:, inside:, capped:, asked:, cut:)
   end
 
-  def panel(ids, string = "", of: authors, whole: true, counted: {}, left: {}, inside: [], capped: false, asked: [], **)
-    Htmseek::Authors::Panel.new(set(ids, string, whole:, counted:, left:, inside:, capped:, asked:), of, **)
+  def panel(ids, string = "", of: authors, whole: true, counted: {}, left: {}, inside: [], capped: false, asked: [], cut: false, **)
+    Htmseek::Authors::Panel.new(set(ids, string, whole:, counted:, left:, inside:, capped:, asked:, cut:), of, **)
   end
 
   # Lauren T Ptomey is named twice by the third document; the co-author tells that the spellings are one person
@@ -174,6 +176,69 @@ class AuthorsPanelTest < Minitest::Test
 
     assert_equal [ [ [ "Hal Wang", 1 ] ], false ], asked.().then { [ shown(it), it[:unchecked] ] }
     assert_equal [ [], true ], asked.(queries: 1).then { [ shown(it), it[:unchecked] ] }, "the budget ends before Hal"
+  end
+
+  # People of one surname, each with so many documents of their own; HTM lists none of their spellings
+  def wangs(sizes)
+    id = 0
+    Htmseek::Authors.new(sizes.flat_map { |first, size| Array.new(size) { paper(id += 1, "#{first} Wang" => nil) } })
+  end
+
+  def others(kept) = ("A".."Z").first(kept).to_h { [ it, 9 ] }
+
+  def test_who_was_skipped_is_said_although_the_list_is_full
+    with_kept(4) do
+      found = panel([ 1 ], of: wangs("Ada" => 3, "Bea" => 3, "Cal" => 1), whole: false, find: "wang", counted: others(4),
+                    inside: (1..7).to_a, limit: 1, queries: 1).people
+
+      assert_equal [ [ [ "Ada Wang", 3 ] ], true ], [ shown(found), found[:more] ], "Cal fills the list, Bea did not fit what is asked"
+      assert found[:unchecked]
+    end
+  end
+
+  def test_who_can_be_chosen_is_asked_about_before_who_cannot
+    with_kept(2) do
+      found = panel([ 1 ], of: wangs("Ada" => 3, "Bea" => 2, "Cal" => 2), whole: false, find: "wang", counted: others(2),
+                    inside: (1..7).to_a, queries: 2).people
+
+      assert_equal [ [ "Bea Wang", 2 ], [ "Cal Wang", 2 ] ], shown(found)
+      assert_equal [ [], true ], found.values_at(:large, :unchecked), "nothing is left to ask about Ada, and it is said"
+    end
+  end
+
+  def test_who_cannot_be_chosen_is_counted_with_what_is_left_to_ask
+    with_kept(2) do
+      found = panel([ 1 ], of: wangs("Ada" => 3, "Bea" => 2, "Cal" => 2), whole: false, find: "wang", counted: others(2),
+                    inside: [ 1, 2, 4, 6 ], queries: 4).people
+
+      assert_equal [ [ "Bea Wang", 1 ], [ "Cal Wang", 1 ] ], shown(found)
+      assert_equal [ [ { name: "Ada Wang", count: 2 } ], false ], found.values_at(:large, :unchecked)
+    end
+  end
+
+  def test_who_cannot_be_chosen_and_comes_after_all_that_are_shown_is_not_asked_about
+    asked = []
+    with_kept(2) do
+      found = panel([ 1 ], of: wangs("Bea" => 2, "Cal" => 2, "Zoe" => 3), whole: false, find: "wang", inside: (1..7).to_a, limit: 0,
+                    counted: { "Bea Wang" => 2, "Y" => 8 }, asked:).people
+
+      assert_equal [ [], true, [], false ], found.values_at(:values, :more, :large, :unchecked)
+    end
+    assert_empty asked
+  end
+
+  def test_of_a_set_that_is_cut_short_every_number_is_a_minimum
+    with_kept(2) do
+      found = panel([ 1 ], "f=facet.authors.Joseph+Donnelly", of: twice, whole: false, counted: SPELLINGS, inside: [ 1, 3 ], cut: true).people
+
+      assert_equal [ [ "Joseph Donnelly", 1, true, true ] ], found[:values].map { it.values_at(:name, :count, :on, :least) }
+      assert_equal [ { name: "Lauren T Ptomey", count: 3, least: true } ], found[:large]
+    end
+    with_kept(3) do
+      found = panel([ 1 ], of: twice, whole: false, counted: SPELLINGS, inside: [ 1, 2, 3 ]).people
+
+      assert_equal [ nil, nil ], found[:values].map { it[:least] }, "what is counted over all of a set is its number"
+    end
   end
 
   def test_only_so_much_is_asked_and_it_is_said

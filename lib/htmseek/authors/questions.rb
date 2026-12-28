@@ -12,6 +12,9 @@ module Htmseek
       # @return [Boolean] whether a question about the set would ask a model again
       def meaning? = @set.query.then { it.meaning && it.words? }
 
+      # @return [Boolean] false: it has more documents than HTM was asked about, so a count over it is a minimum
+      def exact? = @set.exact?
+
       # @return [Boolean] whether nothing narrows it: it is the whole collection
       def everything? = @set.query.empty?
 

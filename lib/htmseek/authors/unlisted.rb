@@ -7,7 +7,7 @@ module Htmseek
     # are in the set: those that name a person twice, or all of a person whose spellings HTM did not list.
     #
     # With search by meaning every question asks a model again, so none is: what HTM counted is then the
-    # least there is.
+    # least there is. So is every number of a set that has more documents than HTM was asked about.
     class Unlisted
       QUERIES = 5 # questions about documents at most, each of as many as HTM lists ids
 
@@ -43,7 +43,10 @@ module Htmseek
         counts  = listing.counts
         names   = among ? among.map(&:name) : counts.keys.map { name_of(it) }.uniq
         people  = ranked(names, counts).map { candidate(it, listing) }
-        @questions.meaning? ? minimums(people, listing) : exact(people, most)
+        return minimums(people, listing) if @questions.meaning?
+
+        counted = exact(people, most)
+        @questions.exact? ? counted : counted.with(least: people.map(&:name))
       end
 
       private
@@ -62,22 +65,42 @@ module Htmseek
         names.sort_by { [ -sums.fetch(it, 0), -@authors.person_ids(it).to_a.size, it ] }
       end
 
-      # People are taken in their order until as many as most may have documents; they are asked about at once.
-      # Who turns out to have none makes room for the next
+      # Those who can be chosen are taken in their order until as many as most may have documents; they are
+      # asked about at once. Who turns out to have none makes room for the next. What is then left to ask is
+      # for those who cannot be chosen, see #refused. Whoever was passed over for want of room is said, also
+      # when the list is full: that one may have more documents than those in it
       def exact(waiting, most)
+        offered = waiting.select(&:held?)
         rows, skipped, left = [], false, @queries
-        while (wanted = most - held(rows)).positive? && waiting.any?
-          batch, documents, over = batch(waiting, wanted, left * ResultSet::KEPT)
-          matched = @questions.among(documents)
-          left -= documents.size.ceildiv(ResultSet::KEPT)
+        while (wanted = most - rows.size).positive? && offered.any?
+          found, left, over = asked(offered, wanted, left)
           skipped ||= over
-          rows.concat(with_documents(batch) { it.count(matched) })
+          rows.concat(found)
         end
-        counted(rows, unchecked: skipped && wanted.positive?)
+        refused = refused(waiting, offered.first, full: !wanted.positive?)
+        found, _, over = asked(refused, refused.size, left)
+        counted(rows + found, unchecked: skipped || over)
       end
 
-      # @return [Integer] rows that can be chosen
-      def held(rows) = rows.count { |person, _| person.held? }
+      # @param waiting [Array<Candidate>] all, in their order
+      # @param coming [Candidate, nil] the next one that can be chosen and was not asked about
+      # @param full [Boolean] whether as many as were wanted can be chosen
+      # @return [Array<Candidate>] who cannot be chosen and comes before those that were not asked about; of a
+      #   full list, before the last one that was
+      def refused(waiting, coming, full:)
+        before = waiting.take_while { !it.equal?(coming) }
+        before = before.first(before.rindex(&:held?).to_i) if full
+        before.reject(&:held?)
+      end
+
+      # @param left [Integer] questions that may still be asked
+      # @return [Array(Array<Array(Candidate, Integer)>, Integer, Boolean)] who has documents, with the number;
+      #   the questions that are left; and whether somebody was passed over for want of room
+      def asked(waiting, wanted, left)
+        people, documents, over = batch(waiting, wanted, left * ResultSet::KEPT)
+        matched = @questions.among(documents)
+        [ with_documents(people) { it.count(matched) }, left - documents.size.ceildiv(ResultSet::KEPT), over ]
+      end
 
       # @return [Array<Array(Candidate, Integer)>] those that the block counts a document for
       def with_documents(people) = people.map { [ it, yield(it) ] }.select { |_, count| count.positive? }
