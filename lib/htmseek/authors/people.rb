@@ -63,20 +63,25 @@ module Htmseek
       # @param lists [Array<Array<String>>] the authors of each article
       # @return [Hash{String => String}] the longest form of each name
       def persons(lists)
-        beside = beside(lists).transform_values(&:to_set)
-        beside.keys.group_by { surname(it) }.values.map { |names| one_person_each(names, beside) }.reduce({}, :merge)
+        beside = beside_sets(lists)
+        beside.keys.group_by { surname(it) }.values.map { |names| one_person_each(names, beside) }.reduce({}, :merge!)
       end
 
       # @return [Hash{String => Array<String>}] keys of the co-authors of each name
-      def beside(lists)
-        pairs = lists.flat_map { each_beside(it) }
-        pairs.each_with_object({}) { |(name, others), found| (found[name] ||= Set.new).merge(others) }.transform_values(&:to_a)
+      def beside(lists) = beside_sets(lists).transform_values(&:to_a)
+
+      # @return [Hash{String => Set<String>}] the same as sets
+      def beside_sets(lists)
+        keys  = Hash.new { |known, name| known[name] = key(name) } # a name is on many articles
+        pairs = lists.flat_map { each_beside(it, keys) }
+        pairs.each_with_object({}) { |(name, others), found| (found[name] ||= Set.new).merge(others) }
       end
 
       # @param names [Array<String>] the authors of one article
+      # @param keys [Hash{String => String}, nil] those that are worked out already, see key
       # @return [Array<Array(String, Array<String>)>] each name, and the keys of the others
-      def each_beside(names)
-        keys = names.map { key(it) }
+      def each_beside(names, keys = nil)
+        keys = names.map { keys ? keys[it] : key(it) }
         names.zip(keys).map { |name, own| [ name, keys - [ own ] ] }
       end
 
@@ -84,21 +89,25 @@ module Htmseek
       # @param beside [Hash{String => Array<String>}] keys of the co-authors of each
       # @return [Hash{String => String}]
       def one_person_each(names, beside)
-        full = Full.new
+        full   = Full.new
+        givens = names.to_h { [ it, given(it) ] }
         names.sort_by { [ -it.size, it ] }.each_with_object({}) do |name, found|
-          key   = first_and_last(name)
-          alike = alike(name, full.near(key), beside)
+          key   = first_and_last(givens[name])
+          alike = alike(name, full.near(key), beside, givens)
           found[name] = alike.one? ? alike.first : name
           full.add(name, key) if found[name] == name
         end
       end
 
-      # @return [Array(String, String)] the initial of the first given name, and the last given name; nils without one
-      def first_and_last(name) = given(name).then { [ it.first&.[](0), it.last ] }
+      # @param names [Array<String>] the given names of one name, see given
+      # @return [Array(String, String)] the initial of the first, and the last; nils without one
+      def first_and_last(names) = [ names.first&.[](0), names.last ]
 
+      # @param givens [Hash{String => Array<String>}] the given names of each name of the group
       # @return [Array<String>] the full names that +name+ may be short for
-      def alike(name, full_names, beside)
-        full_names.select { beside[it].intersect?(beside[name]) && same?(it, name) }
+      def alike(name, full_names, beside, givens)
+        others, own = beside[name], givens[name]
+        full_names.select { beside[it].intersect?(others) && fit?(givens[it], own) }
       end
 
       # @return [String] the surname with what belongs to it: "de Weger"
@@ -110,25 +119,32 @@ module Htmseek
       def bare(name) = name.ascii_only? ? name : name.unicode_normalize(:nfd).gsub(/[\u0300-\u036f]/, "")
 
       # @return [String] surname and first initial: how a co-author is recognised
-      def key(name) = "#{surname(name)} #{given(name).first.to_s[0]}"
+      def key(name)
+        plain = bare(name) # once for both
+        "#{surname(plain)} #{given(plain).first.to_s[0]}"
+      end
 
+      # @return [Boolean] whether both can be one name, see fit?
+      def same?(one, other) = fit?(given(one), given(other))
+
+      # @param ours [Array<String>] the given names of a name, and theirs those of another one
       # @return [Boolean] whether both can be one name: each given name is the
       #   other, or its initial, or is left out, also in front ("F Nienke", "Nienke")
-      def same?(one, other)
-        short, long = [ given(one), given(other) ].sort_by(&:size)
+      def fit?(ours, theirs)
+        short, long = ours.size <= theirs.size ? [ ours, theirs ] : [ theirs, ours ]
         return false if short.empty?
 
-        left_out_in_front?(short, long) || short.zip(long).all? { |name, full| same_given?(name, full) }
+        (0...short.size).all? { same_given?(short[it], long[it]) } || left_out_in_front?(short, long)
       end
 
       # @param short [Array<String>] fewer given names, or as many
       def left_out_in_front?(short, long)
         size = short.size
-        size < long.size && short.first.size > 1 && long.last(size) == short
+        size < long.size && short.first.size > 1 && long.last == short.last && long.last(size) == short
       end
 
       # @return [Boolean] whether two given names are one, or one is the initial of the other
-      def same_given?(one, other) = one == other || (one[0] == other[0] && [ one, other ].any? { it.size == 1 })
+      def same_given?(one, other) = one == other || ((one.size == 1 || other.size == 1) && one[0] == other[0])
 
       # @param links [Array<Array>] members that belong together
       # @return [Array<Array>] members of each group

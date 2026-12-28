@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-%w[found people roster index spelling affiliations teams tally unlisted panel kept].each { require_relative "authors/#{it}" }
+%w[found people roster index spelling affiliations teams tally questions candidate unlisted panel kept].each { require_relative "authors/#{it}" }
 
 module Htmseek
   # Who wrote the documents and where they work, so that a search can be narrowed

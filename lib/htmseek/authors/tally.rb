@@ -8,20 +8,20 @@ module Htmseek
     #
     # A filter holds as many documents as HTM lists ids. What more documents are of is not to be chosen.
     class Tally
-      COUNTED = 20 # names at most that are asked for one by one, see Unlisted
-
-      # rows - Array of [ name, documents ], the most first; large - how many were left out as no filter holds
-      # them; unchecked - whether some were not counted
-      Counted = Data.define(:rows, :large, :unchecked)
+      # rows - Array of [ name, documents ], the most first; left_out - the same of those who have more documents
+      # than a filter holds; unchecked - whether some were not counted; least - names whose count is a minimum
+      Counted = Data.define(:rows, :left_out, :unchecked, :least) do
+        def initialize(left_out: [], least: [], **) = super
+      end
 
       # @param set [ResultSet]
       # @param authors [Authors] of the set's collection
-      # @param one_by_one [Integer] see COUNTED
-      def initialize(set, authors, one_by_one: COUNTED)
-        @set      = set
-        @authors  = authors
-        @unlisted = Unlisted.new(set, authors, one_by_one:)
-        @ids      = (set.ids.to_set if set.complete?)
+      # @param queries [Integer] see Unlisted::QUERIES
+      def initialize(set, authors, queries: Unlisted::QUERIES)
+        @authors   = authors
+        @unlisted  = Unlisted.new(set, authors, queries:)
+        @questions = Questions.new(set)
+        @ids       = (set.ids.to_set if set.complete?)
       end
 
       # @return [Boolean] whether the documents of the set are all listed
@@ -32,6 +32,9 @@ module Htmseek
       # @return [Counted]
       def people(among, most) = listed? ? counted_here(among || @authors.people) : @unlisted.people(among, most)
 
+      # @return [Boolean] whether what was typed cannot be counted, as that would ask a model again
+      def unasked? = !listed? && @questions.meaning?
+
       # @return [String] the one name of who is written like that
       def name_of(spelling) = @authors.person(spelling)&.name || spelling
 
@@ -41,7 +44,7 @@ module Htmseek
         documents = @authors.institution_ids(text).to_a
         return unless Tally.holds?(documents)
 
-        listed? ? within(documents).size : @unlisted.total_with("institution", text)
+        listed? ? within(documents).size : @questions.total_with("institution", text)
       end
 
       # Counting is by words, so it is done for those only that are given most often as they are
@@ -78,8 +81,8 @@ module Htmseek
 
       def counted_here(among)
         rows = among.map { [ it.name, within(it.article_ids).size ] }.select { |_, count| count.positive? }
-        large, rows = rows.partition { |name, _| !Tally.holds?(@authors.person_ids(name).to_a) }
-        Counted.new(rows: Tally.ranked(rows), large: large.size, unchecked: false)
+        held, left_out = Tally.ranked(rows).partition { |name, _| Tally.holds?(@authors.person_ids(name).to_a) }
+        Counted.new(rows: held, left_out:, unchecked: false)
       end
     end
   end

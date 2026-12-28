@@ -8,7 +8,7 @@ registerHooks({ resolve: (name, context, next) => next(name.startsWith('/js/') ?
 
 class Element {
   constructor(tag) { this.tag = tag; this.children = []; this.attributes = {}; }
-  append(...all) { this.children.push(...all); }
+  append(...all) { this.children.push(...all.map(one => one instanceof Element ? one : String(one))); } // as a browser does: 0 is "0"
   replaceChildren(...all) { this.children = all; }
   setAttribute(name, value) { this.attributes[name] = String(value); }
   removeAttribute(name) { delete this.attributes[name]; }
@@ -50,7 +50,7 @@ test('too many documents are no institution, and nothing found is said', () => {
 
 test('too many to list and not all listed are two things, and what is left out is said', () => {
   const made = said(answer({
-    authors: { ...none, large: 1, unchecked: true },
+    authors: { ...none, large: [{ name: 'Ann Lee', count: 1200 }], unchecked: true },
     institutions: { ...none, too_many: true, unlisted: true, large: 2, long: 1 },
   }));
   assert.match(made, /Not all of these documents are listed/);
@@ -148,4 +148,27 @@ test('a chosen author leads to the graph of the search, and no other line does',
 
   assert.deepEqual(drawn(true), ['#/search/graph?f=facet.authors.Ann+Lee']);
   assert.deepEqual(drawn(false), []);
+});
+
+test('who cannot be chosen is named with the number, and is no button', () => {
+  const made = lines(answer({ authors: { values: [], more: false, large: [{ name: 'Ann Lee', count: 1200 }] } }), { find: '', more: '' });
+  const tags = node => typeof node === 'string' ? [] : [node.tag, ...(node.children ?? []).flatMap(tags)];
+
+  assert.match(made.map(text).join(' '), /Ann Lee\s+1,200/);
+  assert.match(made.map(text).join(' '), /more than 1,000 documents/);
+  assert.ok(!made.flatMap(tags).includes('button'));
+});
+
+test('where nobody is left out, nothing is drawn after the names', () => {
+  const values = [{ name: 'Ann Lee', count: 5, filter: 'facet.authors.Ann Lee', on: false }];
+  const drawn = lines(answer({ authors: { values, more: false, large: [], unchecked: false }, institutions: { ...none, too_many: true, large: 0, long: 0 } }), { find: '', more: '' });
+  const leaves = node => typeof node === 'string' ? [node] : (node.children ?? []).flatMap(leaves);
+
+  assert.deepEqual(drawn.flatMap(leaves), ['Authors', 'Ann Lee', '5', 'Institutions', 'Narrow to 1,000 documents or fewer to see where the authors work.']);
+});
+
+test('a number that is a minimum says so', () => {
+  const values = [{ name: 'Ann Lee', count: 5, least: true, filter: 'facet.authors.Ann Lee', on: false }];
+
+  assert.match(said(answer({ authors: { values, more: false, large: [] } })), /at least 5/);
 });

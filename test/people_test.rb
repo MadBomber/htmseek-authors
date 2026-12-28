@@ -50,21 +50,33 @@ class AuthorsPeopleTest < Minitest::Test
     assert_equal [ [ 1, 2, 3 ] ], group.values.uniq(&:object_id)
   end
 end
-# How long names take
+# What names cost
 class AuthorsPeopleTimeTest < Minitest::Test
   People  = Htmseek::Authors::People
   Writing = Htmseek::Authors::Teams::Writing
 
-  # 1,000 documents of 50 authors, and 20 surnames among 50,000 names that all may be short for one another
-  def test_the_worst_case_takes_less_than_a_second
+  # @return [Array<Integer>] for each name, how many full names it was compared with while the block ran
+  def compared
+    sizes = []
+    alike = People.method(:alike)
+    counting = ->(name, full_names, *rest) { sizes << full_names.size and alike.call(name, full_names, *rest) }
+    People.stub(:alike, counting) { yield }
+    sizes
+  end
+
+  # 1,000 documents of 50 authors, and 20 surnames among 50,000 names that all may be short for one another.
+  # The comparisons are counted, as the clock of a busy machine says little
+  def test_the_worst_case_compares_each_name_with_few_others
     documents = Array.new(1_000) do |at|
       names = Array.new(50) { |place| "A#{at * 50 + place} Name#{place % 20}" }
       Writing.new(id: at, date: Date.new(2000), title: "", authors: names)
     end
-    started = Process.clock_gettime(Process::CLOCK_MONOTONIC)
-    found   = Htmseek::Authors::Teams.of(documents)
+    found = nil
+    sizes = compared { found = Htmseek::Authors::Teams.of(documents) }
 
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 1
+    assert_equal 50_000, sizes.size
+    assert_operator sizes.max, :<=, 2 * People::MOST_ALIKE
+    assert_operator sizes.sum, :<=, 100 * sizes.size
     assert_equal 1_000, found[:dated]
   end
 
@@ -87,6 +99,18 @@ class AuthorsPeopleTimeTest < Minitest::Test
 
   def test_a_short_name_stays_as_written_in_a_group_over_the_limit
     assert_equal "A Zed Lee", persons_of_a_group(People::MOST_ALIKE + 1)["A Zed Lee"]
+  end
+
+  # Comparing is what takes the time, so the given names of a name are taken apart once, not for each comparison
+  def test_the_given_names_of_a_name_are_taken_apart_once
+    names = ("a".."t").map { "Án#{it}a Ölsen" }
+    taken = Hash.new(0)
+    given = People.method(:given)
+    People.stub(:given, ->(name) { taken[name] += 1 and given.call(name) }) do
+      People.one_person_each(names, names.to_h { [ it, [ "zed c" ] ].then { |name, others| [ name, others.to_set ] } })
+    end
+
+    assert_equal names.to_h { [ it, 1 ] }, taken
   end
 
   def test_a_given_name_left_out_in_front_is_still_found
