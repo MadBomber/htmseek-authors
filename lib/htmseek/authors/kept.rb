@@ -13,16 +13,18 @@ module Htmseek
 
       # @return [Array<Paper>] of the documents that can be found, not forgotten, and say who wrote them
       def papers(collection)
-        rows = HTM.db[:htmseek_documents].where(collection_id: collection.id, forgotten_at: nil, id: remembered)
+        rows = HTM.db[:htmseek_documents].where(collection_id: collection.id, forgotten_at: nil, id: remembered(collection.namespace))
                   .select_map([ :id, Sequel.lit("details->'people'").as(:people) ])
         rows.filter_map { |id, people| paper(id, people.to_a) }
       end
 
-      # @return [Sequel::Dataset] the documents with a text in the memory. One that waits for its first
-      #   import is found by no search, so nobody is known by it
-      def remembered
-        db = HTM.db
-        db[:htmseek_versions].where(id: db[:htmseek_pieces].select(:version_id)).select(:document_id)
+      # @return [Sequel::Dataset] the documents that a memory of their current text names: those that HTM
+      #   counts. One that waits for its first import, or whose text another has, is found by no search
+      def remembered(namespace)
+        current = HTM.db[:htmseek_pieces].join(:htmseek_versions, { id: :version_id, current: true })
+        current.join(:nodes, { id: Sequel[:htmseek_pieces][:node_id], deleted_at: nil, namespace: })
+               .where(Sequel.lit("(nodes.metadata ->> 'document_id')::bigint = htmseek_versions.document_id"))
+               .select(Sequel[:htmseek_versions][:document_id])
       end
 
       # @param people [Array<Hash>] as a document keeps them

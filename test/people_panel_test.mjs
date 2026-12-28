@@ -149,3 +149,18 @@ test('a chosen author leads to the graph of the search, and no other line does',
   assert.deepEqual(drawn(true), ['#/search/graph?f=facet.authors.Ann+Lee']);
   assert.deepEqual(drawn(false), []);
 });
+
+test('who cannot be chosen is named with the number, and is no button', () => {
+  const made = lines(answer({ authors: { values: [], more: false, large: [{ name: 'Ann Lee', count: 1200 }] } }), { find: '', more: '' });
+  const tags = node => typeof node === 'string' ? [] : [node.tag, ...(node.children ?? []).flatMap(tags)];
+
+  assert.match(made.map(text).join(' '), /Ann Lee\s+1,200/);
+  assert.match(made.map(text).join(' '), /more than 1,000 documents/);
+  assert.ok(!made.flatMap(tags).includes('button'));
+});
+
+test('a number that is a minimum says so', () => {
+  const values = [{ name: 'Ann Lee', count: 5, least: true, filter: 'facet.authors.Ann Lee', on: false }];
+
+  assert.match(said(answer({ authors: { values, more: false, large: [] } })), /at least 5/);
+});

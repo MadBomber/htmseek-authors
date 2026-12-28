@@ -89,6 +89,18 @@ class AuthorsPeopleTimeTest < Minitest::Test
     assert_equal "A Zed Lee", persons_of_a_group(People::MOST_ALIKE + 1)["A Zed Lee"]
   end
 
+  # Comparing is what takes the time, so the given names of a name are taken apart once, not for each comparison
+  def test_the_given_names_of_a_name_are_taken_apart_once
+    names = ("a".."t").map { "Án#{it}a Ölsen" }
+    taken = Hash.new(0)
+    given = People.method(:given)
+    People.stub(:given, ->(name) { taken[name] += 1 and given.call(name) }) do
+      People.one_person_each(names, names.to_h { [ it, [ "zed c" ] ].then { |name, others| [ name, others.to_set ] } })
+    end
+
+    assert_equal names.to_h { [ it, 1 ] }, taken
+  end
+
   def test_a_given_name_left_out_in_front_is_still_found
     found = People.persons([ [ "F Nienke Boonstra", "Bo Chen" ], [ "Nienke Boonstra", "Bo Chen" ] ])
 

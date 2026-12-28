@@ -1,11 +1,13 @@
 require "test_helper"
 require "support/accepts_a_query"
+require "support/scripted_models"
 require_relative "support/kept"
 
 # GET api/x/authors/people, and the two filters that the plugin declares
 class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
   include AcceptsAQuery
   include SmallKept
+  include ScriptedModels
 
   accepts_a_query "/api/x/authors/people"
 
@@ -80,6 +82,55 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
       get "/c/#{@place.slug}/api/x/authors/people?find=ann"
 
       assert_equal [ [ "Ann Lee", 1 ] ], response.parsed_body["authors"]["values"].map { it.values_at("name", "count") }
+    end
+  end
+
+  test "above the limit, with two people chosen, the numbers are the totals" do
+    with_kept(1) do
+      chosen = URI.encode_www_form(f: [ "facet.authors.Joseph Donnelly", "facet.authors.Lauren T Ptomey" ])
+      get "/c/#{@place.slug}/api/x/authors/people?#{chosen}&q=shade"
+      values = response.parsed_body["authors"]["values"]
+
+      assert_equal [ [ "Joseph Donnelly", true ], [ "Lauren T Ptomey", true ] ], values.map { it.values_at("name", "on") }
+      values.each { assert_equal it["count"], results("#{chosen}&q=shade")["total"] }
+    end
+  end
+
+  test "with search by meaning the numbers are those of the search" do
+    with_models do
+      with_kept(2) do
+        get "/c/#{@place.slug}/api/x/authors/people?q=shade&m=1"
+        values = response.parsed_body["authors"]["values"]
+
+        assert_not_empty values
+        values.each { assert_equal it["count"], results(URI.encode_www_form(q: "shade", m: 1, f: it["filter"]))["total"], it["name"] }
+      end
+    end
+  end
+
+  test "a search that has as many filters as it can hold is told so when another is needed" do
+    documents = Document.where(collection_id: @place.id).select_order_map(:id).join("-")
+    filters = URI.encode_www_form(f: (1..20).map { "only..#{documents}-#{it}" })
+    with_kept(2) do
+      get "/c/#{@place.slug}/api/x/authors/people?find=ptomey&q=shade&#{filters}"
+
+      assert_response :bad_request
+      assert_match "at most 20 filters", response.body
+    end
+  end
+
+  test "of the whole collection only documents that a memory names are counted" do
+    source = make_source("twins", collection: @place)
+    [ "4", "5" ].each do |key|
+      remember_document(key, collection: @place, source:, title: "Twin", text: "The very same words.", details: { "people" => [ { "name" => "Bo Li" } ] })
+    end
+    old = remember_document("6", collection: @place, source:, title: "Old", text: "Words that were replaced.", details: { "people" => [ { "name" => "Bo Li" } ] })
+    HTM.db[:htmseek_versions].where(document_id: old.id).update(current: false)
+
+    with_kept(3) do
+      get "/c/#{@place.slug}/api/x/authors/people?find=Li"
+
+      assert_equal [ [ "Bo Li", 1 ] ], response.parsed_body["authors"]["values"].map { it.values_at("name", "count") }
     end
   end
 

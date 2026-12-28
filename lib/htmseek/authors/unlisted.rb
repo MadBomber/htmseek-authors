@@ -3,36 +3,58 @@
 module Htmseek
   class Authors
     # The counts of a result set that is not listed in full: there are no documents to look through. HTM
-    # counts the spellings it lists, and what that does not say is asked for name by name.
+    # counts the spellings it lists. What that does not say is found out by asking which of some documents
+    # are in the set: those that name a person twice, or all of a person whose spellings HTM did not list.
+    #
+    # With search by meaning every question asks a model again, so none is: what HTM counted is then the
+    # least there is.
     class Unlisted
+      QUERIES = 5 # questions about documents at most, each of as many as HTM lists ids
+
+      # counts - Hash{String => Integer} of the spellings; capped - whether those are minimums
+      Listing = Data.define(:counts, :capped) do
+        # @return [Boolean] whether it has every spelling that has documents
+        def whole? = !capped && counts.size < ResultSet::KEPT
+
+        # @return [Boolean] whether it says of each of these how many documents it has
+        def covers?(spellings) = whole? || spellings.all? { counts.key?(it) }
+
+        # @param answer [Hash] of HTM#facets by the spellings
+        def self.from(answer)
+          new(counts: answer[:metadata].fetch("authors").transform_keys(&:to_s),
+              capped: answer[:total_is] == :capped || answer[:capped].to_a.any?)
+        end
+      end
+
       # @param set [ResultSet]
       # @param authors [Authors] of the set's collection
-      # @param one_by_one [Integer] names at most that are asked for
-      def initialize(set, authors, one_by_one:)
-        @set        = set
-        @authors    = authors
-        @one_by_one = one_by_one
+      # @param queries [Integer] see QUERIES
+      def initialize(set, authors, queries: QUERIES)
+        @questions = Questions.new(set)
+        @authors   = authors
+        @queries   = queries
       end
 
       # @param among [Array<Person>, nil] only these; nil: those that HTM lists
       # @param most [Integer] no more than these have to be counted
       # @return [Tally::Counted]
       def people(among, most)
-        counts = spelling_counts
-        names  = among ? among.map(&:name) : counts.keys.map { name_of(it) }.uniq
-        held, large = names.partition { holds?(it) }
-        asked(ranked(held, counts), counts, most).with(large: large.size)
-      end
-
-      # @return [Integer] documents of the set after choosing the value; 0 when no address can say it
-      def total_with(key, value)
-        filter = Query::Filter.new(kind: :facet, key:, value:)
-        filter.readable? ? @set.narrowed { it.with(filter) }.facets(by: {})[:total] : 0
+        listing = @questions.spellings
+        counts  = listing.counts
+        names   = among ? among.map(&:name) : counts.keys.map { name_of(it) }.uniq
+        people  = ranked(names, counts).map { candidate(it, listing) }
+        @questions.meaning? ? minimums(people, listing) : exact(people, most)
       end
 
       private
 
-      def holds?(name) = Tally.holds?(@authors.person_ids(name).to_a)
+      def name_of(spelling) = @authors.person(spelling)&.name || spelling
+
+      def candidate(name, listing)
+        person = @authors.person(name)
+        Candidate.new(name:, ids: @authors.person_ids(name).to_a, spellings: person&.spellings || [ name ],
+                      extras: person&.extras || {}, listing:, everything: @questions.everything?)
+      end
 
       # @return [Array<String>] those of the most listed documents first, so that they are counted
       def ranked(names, counts)
@@ -40,46 +62,56 @@ module Htmseek
         names.sort_by { [ -sums.fetch(it, 0), -@authors.person_ids(it).to_a.size, it ] }
       end
 
-      def name_of(spelling) = @authors.person(spelling)&.name || spelling
-
-      # @return [Hash{String => Integer}] documents of the spellings that HTM lists
-      def spelling_counts
-        counts = @set.facets(by: { metadata: { "authors" => { limit: ResultSet::KEPT } } })[:metadata].fetch("authors")
-        counts.transform_keys(&:to_s)
-      end
-
-      # A name without a document in the set is no row: it does not count toward most
-      #
-      # @return [Tally::Counted] of the first of these names that have documents, as many as most
-      def asked(names, counts, most)
-        left, rows, unchecked = @one_by_one, [], false
-        names.each do |name|
-          break if rows.size >= most
-
-          count = said(name, counts)
-          next unchecked = true if !count && left.zero?
-
-          left -= 1 unless count
-          count ||= total_with("authors", name)
-          rows << [ name, count ] if count.positive?
+      # People are taken in their order until as many as most may have documents; they are asked about at once.
+      # Who turns out to have none makes room for the next
+      def exact(waiting, most)
+        rows, skipped, left = [], false, @queries
+        while (wanted = most - held(rows)).positive? && waiting.any?
+          batch, documents, over = batch(waiting, wanted, left * ResultSet::KEPT)
+          matched = @questions.among(documents)
+          left -= documents.size.ceildiv(ResultSet::KEPT)
+          skipped ||= over
+          rows.concat(with_documents(batch) { it.count(matched) })
         end
-        Tally::Counted.new(rows: Tally.ranked(rows), large: 0, unchecked:)
+        counted(rows, unchecked: skipped && wanted.positive?)
       end
 
-      # Without asking about the name: of the whole collection, every document of the person counts. Otherwise
-      # HTM's counts of the spellings add up to the person's, when it listed every spelling that has documents
-      # and no document has two of them.
-      #
-      # @return [Integer, nil] what is known for certain; nil: it has to be asked
-      def said(name, counts)
-        return @authors.person_ids(name).to_a.size if @set.query.empty?
+      # @return [Integer] rows that can be chosen
+      def held(rows) = rows.count { |person, _| person.held? }
 
-        person = @authors.person(name)
-        return if person&.doubled
+      # @return [Array<Array(Candidate, Integer)>] those that the block counts a document for
+      def with_documents(people) = people.map { [ it, yield(it) ] }.select { |_, count| count.positive? }
 
-        spellings = person&.spellings || [ name ]
-        counts.values_at(*spellings).compact.sum if counts.size < ResultSet::KEPT || spellings.all? { counts.key?(it) }
+      # @param waiting [Array<Candidate>] people that are taken from it
+      # @param room [Integer] documents that may still be asked about
+      # @return [Array(Array<Candidate>, Array<Integer>, Boolean)] the people, the documents to ask about, and
+      #   whether somebody was left out for want of room
+      def batch(waiting, wanted, room)
+        people, documents, over = [], Set.new, false
+        while wanted.positive? && (person = waiting.shift)
+          more = documents | person.needed
+          next over = true if more.size > room
+
+          people << person
+          documents = more
+          wanted -= 1 if person.held? && person.known != 0
+        end
+        [ people, documents.to_a, over ]
       end
+
+      # What HTM's counts say at least, with nothing asked
+      def minimums(people, listing)
+        rows   = with_documents(people, &:least)
+        unsure = listing.capped ? people : people.reject(&:certain?)
+        counted(rows, unchecked: !listing.whole? && people.size > rows.size, least: unsure.map(&:name))
+      end
+
+      def counted(rows, unchecked:, least: [])
+        held, left_out = rows.partition { |person, _| person.held? }.map { named(it) }
+        Tally::Counted.new(rows: held, left_out:, unchecked:, least:)
+      end
+
+      def named(rows) = Tally.ranked(rows.map { |person, count| [ person.name, count ] })
     end
   end
 end
