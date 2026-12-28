@@ -65,16 +65,15 @@ class AuthorsPeopleTimeTest < Minitest::Test
   end
 
   # 1,000 documents of 50 authors, and 20 surnames among 50,000 names that all may be short for one another.
-  # The comparisons are counted, as the clock of a busy machine says little; it only guards against all pairs
+  # The comparisons are counted, as the clock of a busy machine says little
   def test_the_worst_case_compares_each_name_with_few_others
     documents = Array.new(1_000) do |at|
       names = Array.new(50) { |place| "A#{at * 50 + place} Name#{place % 20}" }
       Writing.new(id: at, date: Date.new(2000), title: "", authors: names)
     end
-    found, started = nil, Process.clock_gettime(Process::CLOCK_MONOTONIC)
+    found = nil
     sizes = compared { found = Htmseek::Authors::Teams.of(documents) }
 
-    assert_operator Process.clock_gettime(Process::CLOCK_MONOTONIC) - started, :<, 5
     assert_equal 50_000, sizes.size
     assert_operator sizes.max, :<=, 2 * People::MOST_ALIKE
     assert_operator sizes.sum, :<=, 100 * sizes.size
