@@ -49,7 +49,7 @@ module Htmseek
       #   large: and long: how many are left out, as no filter holds them or no address can say them
       def institutions
         places, large = [ *words_place, *affiliation_places ].partition(&:count)
-        rows = places.select { it.count.positive? }.map { it.marked(row("institution", it.name, it.count)) }
+        rows = places.select { it.count.positive? }.map { |place| place.marked(row("institution", place.name, place.count)) }
         { **institution_list(rows.compact), **uncounted, large: large.size, long: rows.count(nil) }
       end
 

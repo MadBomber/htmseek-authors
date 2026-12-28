@@ -19,12 +19,9 @@ module Htmseek
       # @return [Tally::Counted]
       def people(among, most)
         counts = spelling_counts
-        sums   = counts.each_with_object(Hash.new(0)) { |(spelling, count), all| all[name_of(spelling)] += count }
-        names  = among ? among.map(&:name) : sums.keys
-        ids    = names.to_h { [ it, @authors.person_ids(it).to_a ] }
-          held, large = names.partition { Tally.holds?(ids[it]) }
-          held = held.sort_by { [ -sums.fetch(it, 0), -ids[it].size, it ] }
-        asked(held, counts, most).with(large: large.size)
+        names  = among ? among.map(&:name) : counts.keys.map { name_of(it) }.uniq
+        held, large = names.partition { holds?(it) }
+        asked(ranked(held, counts), counts, most).with(large: large.size)
       end
 
       # @return [Integer] documents of the set after choosing the value; 0 when no address can say it
@@ -34,6 +31,14 @@ module Htmseek
       end
 
       private
+
+      def holds?(name) = Tally.holds?(@authors.person_ids(name).to_a)
+
+      # @return [Array<String>] those of the most listed documents first, so that they are counted
+      def ranked(names, counts)
+        sums = counts.each_with_object(Hash.new(0)) { |(spelling, count), all| all[name_of(spelling)] += count }
+        names.sort_by { [ -sums.fetch(it, 0), -@authors.person_ids(it).to_a.size, it ] }
+      end
 
       def name_of(spelling) = @authors.person(spelling)&.name || spelling
 
