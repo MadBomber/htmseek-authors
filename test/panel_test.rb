@@ -196,23 +196,13 @@ class AuthorsPanelTest < Minitest::Test
     end
   end
 
-  def test_who_can_be_chosen_is_asked_about_before_who_cannot
-    with_kept(2) do
-      found = panel([ 1 ], of: wangs("Ada" => 3, "Bea" => 2, "Cal" => 2), whole: false, find: "wang", counted: others(2),
-                    inside: (1..7).to_a, queries: 2).people
-
-      assert_equal [ [ "Bea Wang", 2 ], [ "Cal Wang", 2 ] ], shown(found)
-      assert_equal [ [], true ], found.values_at(:large, :unchecked), "nothing is left to ask about Ada, and it is said"
-    end
-  end
-
-  def test_who_cannot_be_chosen_is_counted_with_what_is_left_to_ask
+  def test_who_has_more_documents_than_htm_lists_is_counted_as_anybody_and_can_be_chosen
     with_kept(2) do
       found = panel([ 1 ], of: wangs("Ada" => 3, "Bea" => 2, "Cal" => 2), whole: false, find: "wang", counted: others(2),
                     inside: [ 1, 2, 4, 6 ], queries: 4).people
 
-      assert_equal [ [ "Bea Wang", 1 ], [ "Cal Wang", 1 ] ], shown(found)
-      assert_equal [ [ { name: "Ada Wang", count: 2 } ], false ], found.values_at(:large, :unchecked)
+      assert_equal [ [ "Ada Wang", 2 ], [ "Bea Wang", 1 ], [ "Cal Wang", 1 ] ], shown(found)
+      assert_equal [ [], false ], found.values_at(:large, :unchecked)
     end
   end
 
@@ -231,8 +221,8 @@ class AuthorsPanelTest < Minitest::Test
     with_kept(2) do
       found = panel([ 1 ], "f=facet.authors.Joseph+Donnelly", of: twice, whole: false, counted: SPELLINGS, inside: [ 1, 3 ], cut: true).people
 
-      assert_equal [ [ "Joseph Donnelly", 1, true, true ] ], found[:values].map { it.values_at(:name, :count, :on, :least) }
-      assert_equal [ { name: "Lauren T Ptomey", count: 3, least: true } ], found[:large]
+      assert_equal [ [ "Joseph Donnelly", 1, true, true ], [ "Lauren T Ptomey", 3, false, true ] ], found[:values].map { it.values_at(:name, :count, :on, :least) }
+      assert_empty found[:large]
     end
     with_kept(3) do
       found = panel([ 1 ], of: twice, whole: false, counted: SPELLINGS, inside: [ 1, 2, 3 ]).people
@@ -272,25 +262,18 @@ class AuthorsPanelTest < Minitest::Test
     end
   end
 
-  def test_who_has_more_documents_than_a_filter_holds_is_named_with_the_number
+  def test_nobody_is_left_out_for_the_number_of_documents
     with_kept(1) do
       found = panel([ 1, 2 ]).people
 
-      assert_equal [ { name: "Joseph Donnelly", count: 2 }, { name: "Lauren T Ptomey", count: 2 } ], found[:large]
-      assert_empty found[:values]
-    end
-  end
-
-  def test_of_a_larger_set_too_who_is_left_out_is_named_with_the_number
-    with_kept(3) do
-      found = panel([ 1 ], of: twice, whole: false, counted: SPELLINGS, inside: [ 1, 2 ]).people
-      assert_empty found[:large], "three documents at most fit a filter here"
+      assert_equal [ [ "Joseph Donnelly", 2 ], [ "Lauren T Ptomey", 2 ] ], shown(found)
+      assert_empty found[:large]
     end
     with_kept(2) do
       found = panel([ 1 ], of: twice, whole: false, counted: SPELLINGS, inside: [ 1, 3 ]).people
 
-      assert_equal [ "Joseph Donnelly", "Lauren T Ptomey" ], found[:large].map { it[:name] }
-      assert_empty found[:values]
+      assert_equal [ "Joseph Donnelly", "Lauren T Ptomey" ], found[:values].map { it[:name] }
+      assert_empty found[:large]
     end
   end
 

@@ -22,13 +22,6 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # STOPGAP(6.2): after a request to a plugin's engine, session_path is below the engine,
-  # so the sign_in of test_helper.rb finds nothing there
-  def sign_in
-    User.create!(email_address: "me@example.org", password: "long enough")
-    post "/session", params: { email_address: "me@example.org", password: "long enough" }
-  end
-
   def people(string = "") = ask_with(string, "/c/#{@place.slug}")
 
   def results(string)
@@ -96,13 +89,13 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "of a person with more documents than a filter holds, the numbers are said to be minimums" do
+  test "a person with more documents than HTM lists is chosen and counted as anybody" do
     with_kept(1) do
       get "/c/#{@place.slug}/api/x/authors/people?find=ptomey&f=facet.authors.Joseph+Donnelly"
       people = response.parsed_body["authors"]
 
-      assert_equal [ [ "Joseph Donnelly", 1, true, true ] ], people["values"].map { it.values_at("name", "count", "on", "least") }, "the first of two documents"
-      assert_equal [ [ "Lauren T Ptomey", 1, true ] ], people["large"].map { it.values_at("name", "count", "least") }
+      assert_equal [ [ "Joseph Donnelly", 2, true, nil ], [ "Lauren T Ptomey", 2, false, nil ] ], people["values"].map { it.values_at("name", "count", "on", "least") }, "both documents"
+      assert_empty people["large"]
     end
     assert_equal [ nil, nil ], people("find=ptomey&f=facet.authors.Joseph+Donnelly")["authors"]["values"].map { it["least"] }
   end

@@ -14,12 +14,6 @@ class AuthorsPeopleDrawingTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # STOPGAP(6.2): as in people_endpoint_test.rb
-  def sign_in
-    User.create!(email_address: "me@example.org", password: "long enough")
-    post "/session", params: { email_address: "me@example.org", password: "long enough" }
-  end
-
   def answer(path)
     get "/c/#{@place.slug}/api/#{path}"
     response.parsed_body
