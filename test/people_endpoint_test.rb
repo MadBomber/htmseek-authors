@@ -22,13 +22,6 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
     end
   end
 
-  # STOPGAP(6.2): after a request to a plugin's engine, session_path is below the engine,
-  # so the sign_in of test_helper.rb finds nothing there
-  def sign_in
-    User.create!(email_address: "me@example.org", password: "long enough")
-    post "/session", params: { email_address: "me@example.org", password: "long enough" }
-  end
-
   def people(string = "") = ask_with(string, "/c/#{@place.slug}")
 
   def results(string)
