@@ -96,13 +96,13 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
     end
   end
 
-  test "of a person with more documents than a filter holds, the numbers are said to be minimums" do
+  test "a person with more documents than HTM lists is chosen and counted as anybody" do
     with_kept(1) do
       get "/c/#{@place.slug}/api/x/authors/people?find=ptomey&f=facet.authors.Joseph+Donnelly"
       people = response.parsed_body["authors"]
 
-      assert_equal [ [ "Joseph Donnelly", 1, true, true ] ], people["values"].map { it.values_at("name", "count", "on", "least") }, "the first of two documents"
-      assert_equal [ [ "Lauren T Ptomey", 1, true ] ], people["large"].map { it.values_at("name", "count", "least") }
+      assert_equal [ [ "Joseph Donnelly", 2, true, nil ], [ "Lauren T Ptomey", 2, false, nil ] ], people["values"].map { it.values_at("name", "count", "on", "least") }, "both documents"
+      assert_empty people["large"]
     end
     assert_equal [ nil, nil ], people("find=ptomey&f=facet.authors.Joseph+Donnelly")["authors"]["values"].map { it["least"] }
   end

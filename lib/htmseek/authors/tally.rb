@@ -6,7 +6,8 @@ module Htmseek
     #
     # Of a set that is listed in full both are counted over its documents. Another one is counted by Unlisted.
     #
-    # A filter holds as many documents as HTM lists ids. What more documents are of is not to be chosen.
+    # A filter of an institution holds as many documents as HTM lists ids. What more documents are of is not to
+    # be chosen. A person is found by the spellings, whatever the number, so nobody is left out any more.
     class Tally
       # rows - Array of [ name, documents ], the most first; left_out - the same of those who have more documents
       # than a filter holds; unchecked - whether some were not counted; least - names whose count is a minimum
@@ -81,8 +82,7 @@ module Htmseek
 
       def counted_here(among)
         rows = among.map { [ it.name, within(it.article_ids).size ] }.select { |_, count| count.positive? }
-        held, left_out = Tally.ranked(rows).partition { |name, _| Tally.holds?(@authors.person_ids(name).to_a) }
-        Counted.new(rows: held, left_out:, unchecked: false)
+        Counted.new(rows: Tally.ranked(rows), unchecked: false)
       end
     end
   end

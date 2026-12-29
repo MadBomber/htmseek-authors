@@ -8,8 +8,8 @@ module Htmseek
     # ids - the person's documents; spellings - of the name; extras - see Person; listing - Unlisted::Listing;
     # everything - whether the set is the whole collection, where every document of the person counts
     Candidate = Data.define(:name, :ids, :spellings, :extras, :listing, :everything) do
-      # @return [Boolean] whether a filter can hold the person's documents
-      def held? = Tally.holds?(ids)
+      # @return [Boolean] whether the person can be chosen: always, since HTM is asked for the spellings
+      def held? = true
 
       # @return [Boolean] whether HTM's counts of the spellings add up to the person's: it listed every spelling
       #   that has documents, and no document has two of them

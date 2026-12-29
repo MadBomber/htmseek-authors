@@ -18,8 +18,11 @@ module Htmseek
     end
 
     # How many documents have each author, and the names go into HTM's metadata. A
-    # filter finds a person however the name is written
+    # filter finds a person however the name is written: HTM is asked for any of the spellings, so a person
+    # of any number of documents can be chosen. Only where those are too many to ask together (see
+    # ResultSet::Found), the person's documents are named
     FACET = Facet.new(key: "authors", label: "Authors", type: :list, read: ->(document) { document.people.map(&:name) },
+                      means: ->(collection, name) { Authors.of(collection).person(name)&.spellings },
                       ids: ->(collection, name, limit) { Authors.of(collection).person_ids(name)&.first(limit) })
 
     # Nothing is stored for it: the affiliations that have all of the words are looked for
