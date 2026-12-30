@@ -7,7 +7,7 @@ module Htmseek
       # @param collection [Object] as the core hands it over
       # @return [Authors]
       def of(collection)
-        library = Library.of(collection)
+        library = Library.of(collection, plugin: "authors")
         library.keep(:authors) { new(papers(library)) }
       end
 
