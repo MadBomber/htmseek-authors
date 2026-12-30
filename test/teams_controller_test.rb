@@ -1,6 +1,7 @@
 require "test_helper"
 require_relative "../../support/accepts_a_query"
 require "support/statements"
+require_relative "../../../lib/htmseek/contracts"
 
 # The teams are those of the documents of a query
 class TeamsControllerTest < ActionDispatch::IntegrationTest
@@ -16,20 +17,18 @@ class TeamsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "of more documents than are read it says how many were" do
-    stub_const(Htmseek::ResultSet, :KEPT, 4) do
+    Htmseek::Contracts::Searches.with_limit(4) do
       assert_equal [ 12, 4 ], ask_with("").values_at("total", "first")
     end
   end
 
   test "the documents are read by one statement however many they are, and no dataset is made" do
-    Htmseek::Dataset.stub(:part, ->(*) { flunk "It reads a dataset." }) do
-      Htmseek::Dataset.stub(:for, ->(*) { flunk "It reads the collection." }) do
-        counts = [ "f=facet.room.cellar", "" ].map do |query|
-          Htmseek::ResultSet::Asking.reset!
-          statements_of { ask_with(query) }.grep(/people/).size
-        end
-        assert_equal [ 1, 1 ], counts
+    without_datasets do
+      counts = [ "f=facet.room.cellar", "" ].map do |query|
+        forget_answers
+        statements_of { ask_with(query) }.grep(/people/).size
       end
+      assert_equal [ 1, 1 ], counts
     end
   end
 
@@ -40,7 +39,7 @@ class TeamsControllerTest < ActionDispatch::IntegrationTest
   end
 
   test "of a document with very many authors only the first are paired, and that is said" do
-    Document.where(id: ids(:ferns)).update(details: Sequel.pg_jsonb("people" => Array.new(120) { { "name" => "Aa B#{it}", "places" => [] } }))
+    name_people(ids(:ferns).first, Array.new(120) { { "name" => "Aa B#{it}", "places" => [] } })
     answer = ask_with("f=only..#{ids(:ferns).first}")
 
     assert_equal [ 1, 50, 50 ], answer.values_at("cut", "most", "authors")
