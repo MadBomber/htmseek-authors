@@ -1,7 +1,5 @@
 # The authors and institutions of what is searched, with a find box of its own
 class Htmseek::Authors::PeopleController < Htmseek::PluginController
-  include Narrowed
-
   LONGEST = 200
 
   allow_unauthenticated_access
@@ -9,20 +7,12 @@ class Htmseek::Authors::PeopleController < Htmseek::PluginController
   # Beside the query: find=crnic, only those of that name; more=authors or institutions, the long list
   def index
     find, more = sought(params[:find]), params[:more].to_s
-    unless_known(find, more) do
-      json(**about_set, **panel(find, more))
-      no_store if result_set.trouble
-    end
+    answer(find, more) { panel(find, more) }
   end
 
   private
     # @return [Hash]
-    # @raise [Refusal] counting narrows the search once more, which may be one filter too many
-    def panel(find, more)
-      Htmseek::Authors::Panel.new(result_set, Htmseek::Authors.of(collection), find:, more:, limit: Htmseek::Settings.section("core")["column_values"]).to_h
-    rescue Htmseek::Query::Malformed => e
-      refuse 400, e.message
-    end
+    def panel(find, more) = Htmseek::Authors::Panel.new(search, Htmseek::Authors.of(collection), find:, more:, limit: search.column_values).to_h
 
     # @return [String, nil]
     # @raise [Refusal]

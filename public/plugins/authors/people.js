@@ -1,8 +1,7 @@
 // Who wrote what is searched, and where they work, below the column. The number
 // at a name is how many documents there are after choosing it; a click narrows
 // the search, and the find box looks for a name or an institution.
-import { href } from '/js/state.js';
-import { capital, count, h, plural } from '/js/ui.js';
+import { capital, count, h, href, plural } from '/js/plugin.js';
 
 const PATH = '/api/x/authors/people';
 const views = new WeakMap(); // element => what it shows

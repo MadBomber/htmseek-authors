@@ -1,7 +1,5 @@
 // Who keeps writing together, among the documents of the search
-import { asView } from '/js/observatory/extension.js';
-import { h } from '/js/ui.js';
-import { ARTICLE, INK, FIELD, SPAN, fit, count, list, day } from '/js/observatory/parts.js';
+import { ARTICLE, FIELD, INK, SPAN, asView, count, day, fit, h, list } from '/js/plugin.js';
 
 const MOST = 100, LONGEST = 500; // documents and characters of one "only", see query.js
 

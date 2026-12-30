@@ -15,7 +15,7 @@ module Htmseek
         def initialize(left_out: [], least: [], **) = super
       end
 
-      # @param set [ResultSet]
+      # @param set [Search]
       # @param authors [Authors] of the set's collection
       # @param queries [Integer] see Unlisted::QUERIES
       def initialize(set, authors, queries: Unlisted::QUERIES)
@@ -63,7 +63,7 @@ module Htmseek
       def self.commonest(writings) = writings.min_by { |text, documents| [ -documents.size, text ] }.first
 
       # @return [Boolean] whether a filter can hold these
-      def self.holds?(documents) = documents.size <= ResultSet::KEPT
+      def self.holds?(documents) = documents.size <= Search.limit
 
       # @param rows [Array<Array(String, Integer)>]
       # @return [Array<Array(String, Integer)>] the most first

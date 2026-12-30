@@ -47,7 +47,9 @@ class AuthorsPanelTest < Minitest::Test
   def paper(id, people) = Htmseek::Authors::Paper.new(id:, people: people.map { |name, places| Htmseek::Person.new(name:, places: Array(places)) })
 
   # A set that is not listed in full is one that is narrowed by years
-  def set(ids, string = "", whole: true, counted: {}, left: {}, inside: [], capped: false, asked: [], cut: false)
+  def set(...) = Htmseek::Search.new(listed(...))
+
+  def listed(ids, string = "", whole: true, counted: {}, left: {}, inside: [], capped: false, asked: [], cut: false)
     string = "y=2000-" if string.empty? && !whole
     Listed.new(ids:, query: Htmseek::Query.read(string), whole:, counted:, left:, inside:, capped:, asked:, cut:)
   end
@@ -153,7 +155,7 @@ class AuthorsPanelTest < Minitest::Test
 
   def test_of_the_whole_collection_a_count_is_the_person_s_documents_and_nothing_is_asked
     with_kept(2) do
-      everything = set([ 1 ], whole: false, counted: { "Ann Lee" => 9 }).with(query: Htmseek::Query.new)
+      everything = Htmseek::Search.new(listed([ 1 ], whole: false, counted: { "Ann Lee" => 9 }).with(query: Htmseek::Query.new))
 
       assert_equal [ [ "Ann Lee", 1 ] ], shown(Htmseek::Authors::Panel.new(everything, authors).people)
     end

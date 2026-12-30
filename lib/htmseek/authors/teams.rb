@@ -14,14 +14,9 @@ module Htmseek
 
       module_function
 
-      # @param collection_id [Integer]
-      # @param ids [Array<Integer>] documents of it
-      # @return [Array<Writing>] read by one statement, without their texts
-      def writings(collection_id, ids)
-        names = Sequel.function(:jsonb_path_query_array, :details, "$.people[*].name").as(:authors)
-        rows  = ::Document.live.where(collection_id:, id: ids).order(:id).select(:id, :date, :title, names).naked.all
-        rows.map { Writing.new(**it, authors: it[:authors].to_a) }
-      end
+      # @param cards [Array<Library::Card>] of documents, as the core reads them: by one statement, without their texts
+      # @return [Array<Writing>]
+      def writings(cards) = cards.map { Writing.new(id: it.id, date: it.date, title: it.title, authors: it.people.filter_map(&:name)) }
 
       # @param articles [Array<#id, #date, #title, #authors>]
       # @return [Hash] rows: the teams with several articles, see People.teams; alone: articles that
