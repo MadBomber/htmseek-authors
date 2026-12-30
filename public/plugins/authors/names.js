@@ -1,6 +1,5 @@
 // Who wrote a document, in the drawer: each name leads to the search narrowed by it
-import { href } from '/js/state.js';
-import { h } from '/js/ui.js';
+import { h, href } from '/js/plugin.js';
 
 const FEW = 4;
 

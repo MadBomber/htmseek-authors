@@ -12,15 +12,15 @@ class TeamsMarksTest < ActionDispatch::IntegrationTest
     test "every team of #{query.inspect} gives the documents it shows" do
       shelve_long
       string = numbered(query)
-      Htmseek::Memory.forget_recalls
+      forget_recalls
       answering { get("/c/#{@shelf.slug}/api/x/authors/teams?#{string}") }
 
       teams = response.parsed_body.fetch("rows")
       assert_equal WITHOUT_TEAMS.include?(query), teams.empty?, string
       teams.each do |team|
         ids    = team["articles"].map { it["id"] }
-        chosen = Htmseek::Query.read(string).with(Htmseek::Query::Filter.read("only..#{ids.join("-")}"))
-        assert_equal ids.size, result(chosen.to_s).total, "#{string}: #{team["name"]}"
+        chosen = [ string, "f=only..#{ids.join("-")}" ].reject(&:empty?).join("&") # as teams.js narrows: one filter more
+        assert_equal ids.size, result(chosen).total, "#{string}: #{team["name"]}"
       end
     end
   end

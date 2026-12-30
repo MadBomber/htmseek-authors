@@ -22,7 +22,7 @@ globalThis.document = {
   querySelector: () => null, querySelectorAll: () => [], body: { dataset: {} }, documentElement: { dataset: {} },
 };
 
-const { read } = await import('../../../public/js/query.js');
+const { queryOf: read } = await import('/js/plugin.js');
 const { address, lines, mount, update } = await import('../../../plugins/authors/public/plugins/authors/people.js');
 const text = node => typeof node === 'string' ? node : (node.children ?? []).map(text).join(' ');
 const said = (answer, view = { find: '', more: '' }) => lines(answer, view).map(text).join(' ');

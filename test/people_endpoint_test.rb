@@ -1,12 +1,11 @@
 require "test_helper"
 require "support/accepts_a_query"
 require "support/scripted_models"
-require_relative "support/kept"
+require_relative "../../../lib/htmseek/contracts"
 
 # GET api/x/authors/people, and the two filters that the plugin declares
 class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
   include AcceptsAQuery
-  include SmallKept
   include ScriptedModels
 
   accepts_a_query "/api/x/authors/people"
@@ -21,6 +20,8 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
                         details: { "people" => people.map { |name, place| { "name" => name, "places" => Array(place) } } })
     end
   end
+
+  def with_kept(limit, &) = Htmseek::Contracts::Searches.with_limit(limit, &)
 
   def people(string = "") = ask_with(string, "/c/#{@place.slug}")
 
@@ -113,7 +114,7 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
   end
 
   test "a search that has as many filters as it can hold is told so when another is needed" do
-    documents = Document.where(collection_id: @place.id).select_order_map(:id).join("-")
+    documents = document_ids(@place).join("-")
     filters = URI.encode_www_form(f: (1..20).map { "only..#{documents}-#{it}" })
     with_kept(2) do
       get "/c/#{@place.slug}/api/x/authors/people?find=ptomey&q=shade&#{filters}"
@@ -129,7 +130,7 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
       remember_document(key, collection: @place, source:, title: "Twin", text: "The very same words.", details: { "people" => [ { "name" => "Bo Li" } ] })
     end
     old = remember_document("6", collection: @place, source:, title: "Old", text: "Words that were replaced.", details: { "people" => [ { "name" => "Bo Li" } ] })
-    HTM.db[:htmseek_versions].where(document_id: old.id).update(current: false)
+    outdate(old)
 
     with_kept(3) do
       get "/c/#{@place.slug}/api/x/authors/people?find=Li"
@@ -158,7 +159,7 @@ class AuthorsPeopleEndpointTest < ActionDispatch::IntegrationTest
   end
 
   test "a forgotten document's people are gone" do
-    Htmseek::Memory::Store.new(@place).forget(Document.first(collection_id: @place.id, title: "Book 3"), by: "me@example.org")
+    forget_document(@place, "Book 3")
 
     assert_not_includes people["authors"]["values"].map { it["name"] }, "Ann Lee"
     assert_equal 0, results("f=facet.authors.Ann+Lee")["total"]

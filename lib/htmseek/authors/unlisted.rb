@@ -14,19 +14,16 @@ module Htmseek
       # counts - Hash{String => Integer} of the spellings; capped - whether those are minimums
       Listing = Data.define(:counts, :capped) do
         # @return [Boolean] whether it has every spelling that has documents
-        def whole? = !capped && counts.size < ResultSet::KEPT
+        def whole? = !capped && counts.size < Search.limit
 
         # @return [Boolean] whether it says of each of these how many documents it has
         def covers?(spellings) = whole? || spellings.all? { counts.key?(it) }
 
-        # @param answer [Hash] of HTM#facets by the spellings
-        def self.from(answer)
-          new(counts: answer[:metadata].fetch("authors").transform_keys(&:to_s),
-              capped: answer[:total_is] == :capped || answer[:capped].to_a.any?)
-        end
+        # @param counted [Search::Counted] of the spellings
+        def self.from(counted) = new(counts: counted.values, capped: counted.capped)
       end
 
-      # @param set [ResultSet]
+      # @param set [Search]
       # @param authors [Authors] of the set's collection
       # @param queries [Integer] see QUERIES
       def initialize(set, authors, queries: QUERIES)
@@ -102,9 +99,9 @@ module Htmseek
       # @return [Array(Array<Array(Candidate, Integer)>, Integer, Boolean)] who has documents, with the number;
       #   the questions that are left; and whether somebody was passed over for want of room
       def asked(waiting, wanted, left)
-        people, documents, over = batch(waiting, wanted, left * ResultSet::KEPT)
+        people, documents, over = batch(waiting, wanted, left * Search.limit)
         matched = @questions.among(documents)
-        [ with_documents(people) { it.count(matched) }, left - documents.size.ceildiv(ResultSet::KEPT), over ]
+        [ with_documents(people) { it.count(matched) }, left - documents.size.ceildiv(Search.limit), over ]
       end
 
       # @return [Array<Array(Candidate, Integer)>] those that the block counts a document for

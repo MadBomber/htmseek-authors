@@ -15,7 +15,7 @@ module Htmseek
         def marked(line) = words ? line&.merge(words: true) : line
       end
 
-      # @param set [ResultSet]
+      # @param set [Search]
       # @param authors [Authors] of the set's collection
       # @param find [String, nil] only those whose name has these words
       # @param more [String, nil] "authors" or "institutions": that list is the long one
@@ -31,8 +31,8 @@ module Htmseek
       # @return [Hash]
       def to_h
         listed = @tally.listed?
-        { corrected: (@found.words.join(" ") if @found&.corrected), limit: ResultSet::KEPT, too_many: !listed,
-          suggestions: listed ? [] : @set.suggestions.map(&:to_h), authors: people, institutions: }
+        { corrected: (@found.words.join(" ") if @found&.corrected), limit: Search.limit, too_many: !listed,
+          suggestions: listed ? [] : @set.suggestions, authors: people, institutions: }
       end
 
       # @return [Hash] values:, the chosen ones first, more:, large: who cannot be chosen, and unchecked:
@@ -82,20 +82,20 @@ module Htmseek
 
       def uncounted
         unlisted = !@tally.listed?
-        { too_many: unlisted, unlisted: unlisted && @set.total <= ResultSet::KEPT, unchecked: @tally.unasked? && typed? }
+        { too_many: unlisted, unlisted: unlisted && @set.total <= Search.limit, unchecked: @tally.unasked? && typed? }
       end
 
       # What the search is narrowed by already: every document of the set has it. The total of a set that has
       # more documents than HTM was asked about is the least there is
       def chosen(key)
         total = { count: @set.total, **(@set.exact? ? {} : { least: true }) }
-        @set.query.filters_of(:facet, key).map { { name: it.value, **total, filter: it.to_s, on: true } }
+        @set.chosen(key).map { { name: it.value, **total, filter: it.filter, on: true } }
       end
 
       # @return [Hash, nil] nil when an address cannot say it
       def row(key, name, count)
-        filter = Query::Filter.new(kind: :facet, key:, value: name)
-        { name:, count:, filter: filter.to_s, on: false } if filter.readable?
+        filter = @set.filter(key, name)
+        { name:, count:, filter:, on: false } if filter
       end
 
       def typed? = !!@found && @found.places.any?

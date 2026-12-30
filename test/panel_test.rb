@@ -1,39 +1,10 @@
 # frozen_string_literal: true
 
 require_relative "../../htmseek/test_helper"
-require_relative "support/kept"
+require_relative "../../../lib/htmseek/contracts"
 
 # What the panel counts, over a set that is made up: no database
 class AuthorsPanelTest < Minitest::Test
-  include SmallKept
-
-  # A result set as far as the panel looks at it. inside: its documents, for a question by document_id;
-  # left: filter => how many documents are left by it; asked: what was asked beside the spellings; cut: whether
-  # there are more documents than it has
-  Listed = Data.define(:ids, :query, :whole, :counted, :left, :inside, :capped, :asked, :cut) do
-    def complete?    = whole
-    def exact?       = !cut
-    def total        = ids.size
-    def suggestions  = []
-
-    def facets(by:)
-      return narrowed_total if by.empty?
-      return { metadata: { "authors" => counted }, total_is: (capped ? :capped : :exact), capped: [] } unless by[:metadata].key?("document_id")
-
-      asked << :documents
-      { metadata: { "document_id" => (query.filters_of(:only).last.documents & inside).to_h { [ it.to_s, 1 ] } } }
-    end
-
-    def narrowed_total
-      asked << :total
-      { total: left.fetch(query.filters.last.value) }
-    end
-
-    def narrowed
-      with(query: yield(query))
-    end
-  end
-
   OSLO = "University of Oslo, Norway"
 
   def authors
@@ -46,11 +17,19 @@ class AuthorsPanelTest < Minitest::Test
 
   def paper(id, people) = Htmseek::Authors::Paper.new(id:, people: people.map { |name, places| Htmseek::Person.new(name:, places: Array(places)) })
 
-  # A set that is not listed in full is one that is narrowed by years
-  def set(ids, string = "", whole: true, counted: {}, left: {}, inside: [], capped: false, asked: [], cut: false)
-    string = "y=2000-" if string.empty? && !whole
-    Listed.new(ids:, query: Htmseek::Query.read(string), whole:, counted:, left:, inside:, capped:, asked:, cut:)
+  # A search that is made up. whole: whether it lists all its documents; counted: what HTM says of the spellings;
+  # left: value => how many documents are left with it; inside: its documents, for a question about some;
+  # asked: what was asked beside the spellings; cut: whether there are more documents than it says.
+  # One that is not listed in full is one that is narrowed by years
+  def set(ids, string = "", whole: true, **)
+    made(ids, string.empty? && !whole ? "y=2000-" : string, whole:, **)
   end
+
+  def made(ids, string, whole:, counted: {}, cut: false, **)
+    Htmseek::Contracts::Searches.of(ids, string, complete: whole, exact: !cut, values: { "authors" => counted }, **)
+  end
+
+  def with_kept(limit, &) = Htmseek::Contracts::Searches.with_limit(limit, &)
 
   def panel(ids, string = "", of: authors, whole: true, counted: {}, left: {}, inside: [], capped: false, asked: [], cut: false, **)
     Htmseek::Authors::Panel.new(set(ids, string, whole:, counted:, left:, inside:, capped:, asked:, cut:), of, **)
@@ -153,7 +132,7 @@ class AuthorsPanelTest < Minitest::Test
 
   def test_of_the_whole_collection_a_count_is_the_person_s_documents_and_nothing_is_asked
     with_kept(2) do
-      everything = set([ 1 ], whole: false, counted: { "Ann Lee" => 9 }).with(query: Htmseek::Query.new)
+      everything = made([ 1 ], "", whole: false, counted: { "Ann Lee" => 9 })
 
       assert_equal [ [ "Ann Lee", 1 ] ], shown(Htmseek::Authors::Panel.new(everything, authors).people)
     end
