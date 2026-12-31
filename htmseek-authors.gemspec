@@ -27,6 +27,6 @@ Gem::Specification.new do |spec|
   # All that the plugin is made of, not Ruby alone: the controllers of its engine in app/, its routes, and the
   # scripts and the style sheet that the application serves from public/. test/ is in it, with the tests of the
   # scripts (.mjs), so that the application can run this plugin's own tests at the revision that it has locked
-  spec.files         = Dir.chdir(__dir__) { Dir.glob(%w[lib/**/*.rb app/**/*.rb config/**/*.rb public/**/*.{js,css} test/**/*.{rb,mjs} README.md CHANGELOG.md LICENSE]) }
+  spec.files         = Dir.chdir(__dir__) { Dir.glob(%w[lib/**/*.rb app/**/*.rb config/**/*.rb public/**/*.{js,css} test/**/*.{rb,mjs} docs/manual.md README.md CHANGELOG.md LICENSE]) }
   spec.require_paths = [ "lib" ]
 end

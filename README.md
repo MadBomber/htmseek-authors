@@ -4,7 +4,7 @@ Who wrote the documents, and where they work: a plugin for [HTMseek](https://git
 
 A source of HTMseek may say who wrote a document, and at which institutions. With this plugin a collection can be asked by that:
 
-- **One person, however the name is written.** *Ann B Lee*, *A B Lee* and *A Lee* are one person when they share a co-author or a workplace; two people of one name who share neither stay two (`lib/htmseek/authors/people.rb`).
+- **One person, however the name is written.** *Ann B Lee*, *A B Lee* and *A Lee* are one person when they share a co-author. A workplace does not join spellings, and two people whose names are written the same are one person (`lib/htmseek/authors/people.rb`).
 - **Two filters** for a search: by an author, and by the words of an institution. A source has no list of institutions, only what each author wrote, so an institution is every affiliation that has all of the words.
 - **People**, a panel beside what a search found: who wrote it and where, with a field that finds a name, an institution or words, and corrects a misspelt name.
 - **Authors**, the names in a document's drawer, each a link to that person's documents. It takes the place of HTMseek's own list of people.
@@ -12,6 +12,8 @@ A source of HTMseek may say who wrote a document, and at which institutions. Wit
 - **The Graph tab** finds its people through this plugin's facet.
 
 It has no tables and asks nothing of the network. It reads what HTMseek keeps of a document's people, whichever source or enricher gave them; an enricher that is of no use without it says `needs_extension: "authors"`.
+
+What you see of it in HTMseek, and how spellings are put together, is in [the manual of this plugin](docs/manual.md).
 
 ## Which HTMseek
 
@@ -97,7 +99,7 @@ CI checks HTMseek out at `develop` beside this repository, prepares its database
 
 ## Changing it
 
-HTMseek's `Gemfile.lock` names one revision of this gem; `main` may be ahead of it. A change that needs a change of HTMseek too is proved by starting CI by hand against HTMseek's branch, and is merged here first. HTMseek's manual says how, under *Writing plugins > A plugin as a gem*.
+HTMseek's `Gemfile.lock` names one revision of this gem; `main` may be ahead of it. A change that needs a change of HTMseek too is proved by starting CI by hand against HTMseek's branch, and is merged here first. HTMseek's manual says how, under *Writing a plugin > The gem*.
 
 - **The addresses and the names of the views are kept.** `authors.people`, `authors.names` and `authors.teams` are in the addresses that people have saved, and so are the filters `facet.authors.<name>` and `facet.institution.<words>`.
 - **The version number does nothing by itself here.** HTMseek asks a source again for what it refused when the version of the source's plugin changes; this plugin has no source.
@@ -105,7 +107,7 @@ HTMseek's `Gemfile.lock` names one revision of this gem; `main` may be ahead of 
 ## Releasing
 
 Nothing is released yet. A release is `asgard release` in the owner's workspace, on `main`: every quality gate, the package in `pkg/`, the tag `v<version>`, and the push to rubygems.org.
-HTMseek's manual has the whole procedure and what HTMseek's `Gemfile` does afterwards, under *Writing plugins > Releasing a plugin gem*.
+HTMseek's manual has the whole procedure and what HTMseek's `Gemfile` does afterwards, under *Writing a plugin > The gem*.
 
 ## Licence
 
