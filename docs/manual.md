@@ -79,7 +79,7 @@ A choice in the panel is a filter like any other of HTMseek: it stands above the
 
 - **Any spelling stands for the person.** An address with `f=facet.authors.A+Lee` finds the same documents as one with `f=facet.authors.Ann+B+Lee`, when the two are one person.
 - **Two authors** chosen together find what both wrote.
-- **A person can be chosen whatever the number of documents.**
+- **A person can be chosen whatever the number of documents**, with one limit. Two chosen people of many spellings each make many combinations: two names of three spellings are nine. Beyond 100 combinations the filter no longer asks by the spellings. It takes the documents of the person as a list, which is cut at 1,000.
 - **A name or words that nothing has** find nothing. The page says "Something this search narrows by is not known here, so nothing can match."
 - **A place of work with more than 1,000 documents in the collection cannot be chosen in the panel.** It is left out, and the panel says how many are: "Left out, as a filter cannot hold them: 1 with more than 1,000 documents in this collection." An address that names such a place holds the first 1,000 of its documents only.
 - **An affiliation longer than 500 characters cannot be a filter.** The panel says "Affiliations too long for an address, left out: 1. Find a word of them."
@@ -142,7 +142,7 @@ Its limits, and what the chart says of them:
 
 ## In the Graph tab
 
-The Graph tab draws what two or more documents of a search share. With this plugin that includes their authors. A person with several spellings is one mark, under the longest spelling, and a click on it narrows the search to all documents of that person. The number beside it is what the click leaves.
+The Graph tab draws what two or more documents of a search share. With this plugin that includes their authors. A person with several spellings is one mark, under the spelling that most of the drawn documents have, or the first by the alphabet among equals. That need not be the longest spelling, which the panel shows. A click on it narrows the search to all documents of that person. The number beside it is what the click leaves.
 
 ## Who may see it, and refusals
 
