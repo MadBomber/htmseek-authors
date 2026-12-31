@@ -1,7 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../../htmseek/test_helper"
-require_relative "../../../lib/htmseek/contracts"
+require_relative "authors_case"
 
 # What the panel counts, over a set that is made up: no database
 class AuthorsPanelTest < Minitest::Test

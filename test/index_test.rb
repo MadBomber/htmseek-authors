@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../../htmseek/test_helper"
+require_relative "authors_case"
 
 # Which of many lists of words have the words that are looked for
 class AuthorsIndexTest < Minitest::Test

@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../../htmseek/test_helper"
+require_relative "authors_case"
 
 # Who is found by a name, an institution or words
 class HtmseekAuthorsTest < Minitest::Test

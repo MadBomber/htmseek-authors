@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../../htmseek/test_helper"
+require_relative "authors_case"
 
 # The small objects behind the search by author
 class AuthorsPartsTest < Minitest::Test

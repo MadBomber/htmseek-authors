@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
-const root = new URL('../../../', import.meta.url);
+// The application, whose file for plugins the scripts import: the test in Ruby says where it is
+const root = new URL(`file://${process.env.HTMSEEK_ROOT}/`);
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('/js/') ? new URL(`public${name}`, root).href : name, context) });
 
 const told = { collection: { slug: 'garden', path: '/c/garden' }, views: {}, wording: {}, vocabularies: [] };
@@ -14,7 +15,7 @@ globalThis.document = {
   createElement: () => ({ getContext: () => ({ measureText: text => ({ width: text.length * 6 }) }) }),
 };
 
-const { filterOf, chart } = await import('../../../plugins/authors/public/plugins/authors/teams.js');
+const { filterOf, chart } = await import('../public/plugins/authors/teams.js');
 
 const filter = (kind, key, value) => `${kind}.${key}.${value}`;
 const team = (size, from = 1) => ({ name: 'Bo', authors: 2, people: [{ name: 'Ann Bo', count: size }], articles: Array.from({ length: size }, (_none, at) => ({ id: from + at, date: '2001-01-01', title: 'A' })) });

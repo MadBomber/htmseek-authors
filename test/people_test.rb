@@ -1,6 +1,6 @@
 # frozen_string_literal: true
 
-require_relative "../../htmseek/test_helper"
+require_relative "authors_case"
 
 # Which names are one person, and who writes together
 class AuthorsPeopleTest < Minitest::Test

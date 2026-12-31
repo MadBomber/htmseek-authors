@@ -1,19 +1,18 @@
 # frozen_string_literal: true
 
-require_relative "../../htmseek/test_helper"
+require_relative "authors_case"
 require "open3"
-require_relative "../../../lib/htmseek/contracts"
 
 class AuthorsViewsTest < Minitest::Test
   include Htmseek::Contracts::Views
 
   def views       = Htmseek::Authors::VIEWS
-  def assets      = Rails.root.join("plugins/authors/public")
+  def assets      = Pathname(AuthorsCase::HERE).join("public")
   def plugin_name = "authors"
 
   def test_the_scripts
     skip "node is not installed" unless system("node", "--version", out: File::NULL, err: File::NULL)
-    output, status = Open3.capture2e("node", "--no-warnings", "--test", File.join(__dir__, "people_panel_test.mjs"))
+    output, status = Open3.capture2e(AuthorsCase.env, "node", "--no-warnings", "--test", File.join(__dir__, "people_panel_test.mjs"))
 
     assert_predicate status, :success?, output
   end

@@ -3,7 +3,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { registerHooks } from 'node:module';
 
-const root = new URL('../../../', import.meta.url);
+// The application, whose file for plugins the scripts import: the test in Ruby says where it is
+const root = new URL(`file://${process.env.HTMSEEK_ROOT}/`);
 registerHooks({ resolve: (name, context, next) => next(name.startsWith('/js/') ? new URL(`public${name}`, root).href : name, context) });
 
 class Element {
@@ -23,7 +24,7 @@ globalThis.document = {
 };
 
 const { queryOf: read } = await import('/js/plugin.js');
-const { address, lines, mount, update } = await import('../../../plugins/authors/public/plugins/authors/people.js');
+const { address, lines, mount, update } = await import('../public/plugins/authors/people.js');
 const text = node => typeof node === 'string' ? node : (node.children ?? []).map(text).join(' ');
 const said = (answer, view = { find: '', more: '' }) => lines(answer, view).map(text).join(' ');
 const none = { values: [], more: false };
