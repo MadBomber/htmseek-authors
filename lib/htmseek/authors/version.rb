@@ -2,6 +2,6 @@
 
 module Htmseek
   class Authors
-    VERSION = "0.1.0"
+    VERSION = "0.4.0"
   end
 end
