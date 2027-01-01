@@ -1,7 +1,7 @@
 // Who wrote what is searched, and where they work, below the column. The number
 // at a name is how many documents there are after choosing it; a click narrows
 // the search, and the find box looks for a name or an institution.
-import { capital, count, h, href, plural } from '/js/plugin.js';
+import { capital, count, h, href, plural, tipped } from '/js/plugin.js';
 
 const PATH = '/api/x/authors/people';
 const views = new WeakMap(); // element => what it shows
@@ -148,8 +148,9 @@ const leftOut = (number, limit) => `Left out, as a filter cannot hold them: ${co
 // The graph of the search that is narrowed by the author
 const graph = ({ context }) => h('p', h('a', { href: href({ tab: 'graph', query: context.query }) }, 'See them in the graph'));
 
-// Who cannot be chosen: a name and its number, and nothing to click
-const leftLines = people => h('ul', people.map(person => h('li', h('span.value', { title: person.name }, h('span', person.name), h('span.num', number(person))))));
+// Who cannot be chosen: a name and its number, and nothing to click. A name may be cut short, here and at a button: its
+// tooltip has all of it
+const leftLines = people => h('ul', people.map(person => h('li', tipped(h('span.value', h('span', person.name), h('span.num', number(person))), person.name))));
 
 const number = ({ count: documents, least }) => (least ? `at least ${count(documents)}` : count(documents));
 
@@ -163,5 +164,5 @@ function group(name, title, { values, more }, view, notes, link, after) {
 }
 
 const button = ({ name, count: documents, least, filter, on, words }, view) =>
-  h('button.value', { type: 'button', title: name, 'data-filter': filter, 'aria-pressed': String(on), onclick: () => view.context.narrow(filter) },
-    h('span', words ? `With “${capital(name)}”` : name), h('span.num', number({ count: documents, least })));
+  tipped(h('button.value', { type: 'button', 'data-filter': filter, 'aria-pressed': String(on), onclick: () => view.context.narrow(filter) },
+    h('span', words ? `With “${capital(name)}”` : name), h('span.num', number({ count: documents, least }))), name);

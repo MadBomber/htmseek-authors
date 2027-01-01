@@ -44,12 +44,12 @@ class AuthorsBrowserTest < BrowserTest
   test "a name that is typed is found among those of the search, and narrows as the others do" do
     open FOUND
     last = all("#{PANEL} section:nth-of-type(1) button[data-filter]").last
-    name, filter = last[:title], last["data-filter"]
+    name, filter = last["data-tip"], last["data-filter"]
     fill_in "Author or institution", with: name.split.last
     click_button "Find"
     settled
     assert_selector "#{PANEL} button[data-filter=#{filter.to_json}]"
-    all("#{PANEL} button[data-filter]").each { assert_match(/#{Regexp.escape(name.split.last)}/i, it[:title]) }
+    all("#{PANEL} button[data-filter]").each { assert_match(/#{Regexp.escape(name.split.last)}/i, it["data-tip"]) }
     found = Choice.new(filter, find("#{PANEL} button[data-filter=#{filter.to_json}] .num").text.delete(",").to_i)
     assert_step(to: found.number) { choose(found, within: PANEL) }
   end

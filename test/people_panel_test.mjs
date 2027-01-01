@@ -191,3 +191,11 @@ test('a number that is a minimum says so', () => {
 
   assert.match(said(answer({ authors: { values, more: false, large: [] } })), /at least 5/);
 });
+
+test('a name that may be cut short has all of it in its tooltip, and no title, which a large pointer covers', () => {
+  const made = lines(answer({ authors: { values: [{ name: 'Ann Lee', count: 2, filter: 'facet.authors.Ann Lee', on: false }], more: false, large: [{ name: 'Bo Reed', count: 2000 }] } }), { find: '', more: '' });
+  const all = node => node instanceof Element ? [node, ...node.children.flatMap(all)] : [];
+  const found = made.flatMap(all).filter(one => one.attributes['data-tip']);
+  assert.deepEqual(found.map(one => [one.tag, one.attributes['data-tip']]), [['button', 'Ann Lee'], ['span', 'Bo Reed']]);
+  assert.equal(made.flatMap(all).some(one => one.title || one.attributes.title), false);
+});

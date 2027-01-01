@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The four hints that were `title` attributes are HTMseek's tooltips now (`tipped` of `/js/plugin.js`): they keep clear of a large mouse pointer, and the keyboard shows them too. It needs an HTMseek that gives plugins `tipped`; with an older one the scripts do not load.
 - After a search that failed, the People panel no longer stays dimmed. It needs an HTMseek that says so (`context.failed`); with an older one it is as before.
 - The name that narrowed by the keyboard keeps the focus when the panel is drawn anew.
 - `test/installed/`: the tests of HTMseek with this plugin installed, which were in HTMseek (`test/plugins/installed/authors`). They are skipped when the plugin is tested on its own.
