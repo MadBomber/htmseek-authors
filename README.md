@@ -31,7 +31,7 @@ bundle install
 
 and there is nothing else to do: **Plugins** in HTMseek lists *Authors*.
 
-The gem is not released on rubygems.org. Bundler fetches it from this repository.
+The released versions are on [rubygems.org](https://rubygems.org/gems/htmseek-authors), and [CHANGELOG.md](CHANGELOG.md) says what each brought. For one of them in place of this repository the line is `gem "htmseek-authors", "~> 0.4.0"`.
 
 To run HTMseek without it, say so: `HTMSEEK_PLUGINS=plugins:-authors`. The word `plugins` stands for all that comes with HTMseek. Without it the search has no filters by author and institution, and the drawer shows HTMseek's own list of people. HTMseek's manual has the rest, under *Managing > Plugins*.
 
@@ -102,7 +102,7 @@ HTMseek's `Gemfile.lock` names one revision of this gem; `main` may be ahead of 
 
 ## Releasing
 
-Nothing is released yet. A release is `asgard release` in the owner's workspace, on `main`: every quality gate, the package in `pkg/`, the tag `v<version>`, and the push to rubygems.org.
+A release is `asgard release` in the owner's workspace, on `main`: every quality gate, the package in `pkg/`, the tag `v<version>`, and the push to rubygems.org.
 HTMseek's manual has the whole procedure and what HTMseek's `Gemfile` does afterwards, under *Writing a plugin > The gem*.
 
 ## Licence
