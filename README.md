@@ -1,6 +1,6 @@
 # htmseek-authors
 
-Who wrote the documents, and where they work: a plugin for [HTMseek](https://github.com/MadBomber/htmseek), a Rails application that reads documents into an [HTM](https://github.com/MadBomber/htm) memory and lets you search them.
+**This gem is a plugin for [HTMseek](https://github.com/MadBomber/htmseek)**, a Rails application that reads documents into an [HTM](https://github.com/MadBomber/htm) memory and lets you search them. It adds who wrote the documents, and where they work.
 
 A source of HTMseek may say who wrote a document, and at which institutions. With this plugin a collection can be asked by that:
 
