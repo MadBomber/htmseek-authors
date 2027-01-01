@@ -53,9 +53,18 @@ function follow(view) {
     view.pending = null;
     return settle(view);
   }
+  if (view.context.failed) return stop(view);
   wait(view);
   // state.js stops what runs when the address changes, also for another page; so the question is the whole query
   return ready(view.context) && question(view) !== view.pending ? refresh(view) : undefined;
+}
+
+// The search failed, so no answer comes: the page says so, and the names are of no search any more
+function stop(view) {
+  view.turn += 1;
+  view.pending = view.answered = null;
+  view.list.replaceChildren();
+  settle(view);
 }
 
 // Until its answer is there the names stay, without their numbers, and show what is chosen now
@@ -94,8 +103,15 @@ async function refresh(view) {
   if (turn !== view.turn || view.gone) return;
   view.pending = null;
   view.answered = answered;
-  view.list.replaceChildren(...shown);
+  draw(view.list, shown);
   settle(view);
+}
+
+// The name with the focus keeps it: the browser would begin at the top of the page again
+function draw(list, shown) {
+  const active = document.activeElement, filter = active && list.contains(active) ? active.dataset.filter : null;
+  list.replaceChildren(...shown);
+  if (filter) [...list.querySelectorAll('[data-filter]')].find(line => line.dataset.filter === filter)?.focus({ preventScroll: true });
 }
 
 /** The address of the panel's answer. The query is added by ask() */

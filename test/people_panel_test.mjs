@@ -129,6 +129,24 @@ test('another page or order asks nothing again, but for what was stopped', async
   assert.ok(!made.waiting());
 });
 
+test('after a search that failed it waits for nothing, and begins again with the next one', async () => {
+  const made = panel('q=a');
+  made.answers(0, 'Ann');
+  await soon();
+  made.change('q=b', false);
+  assert.ok(made.waiting());
+  update(made.element, { ...made.context('q=b', false), failed: 'The server did not answer.' });
+  assert.ok(!made.waiting());
+  assert.equal(made.shows(), '');
+  made.change('q=b', false); // "Try again"
+  assert.ok(made.waiting());
+  made.change('q=b');
+  made.answers(1, 'Bo');
+  await soon();
+  assert.ok(!made.waiting());
+  assert.match(made.shows(), /Bo/);
+});
+
 test('going back before the answer came leaves what was there', async () => {
   const made = panel('q=a');
   made.answers(0, 'Ann');
