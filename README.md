@@ -43,10 +43,6 @@ It is a Rails engine as well as a library, and HTMseek takes each part from this
 - `app/controllers` and `config/routes.rb` are the engine. HTMseek mounts its two addresses in every collection, `/c/<collection>/api/x/authors/people` and `…/teams`.
 - `public/plugins/authors` has the three scripts and the style sheet. HTMseek serves them below `/plugins/authors/`. They import one file of HTMseek, `/js/plugin.js`, and nothing else of it.
 
-## Known gaps
-
-- **Four hints are still `title` attributes**, which a large mouse pointer covers: the link of a name in the drawer (`names.js`), a name that is cut short and the button of a value in the panel (`people.js`), and the note at a team that is too large to narrow to (`teams.js`). HTMseek's own tooltips keep clear of the pointer, and they are not part of what a plugin may import. When `/js/plugin.js` has them, these four change. The marks of the chart have HTMseek's tooltips already, as every chart has.
-
 ## Working on it
 
 Clone it beside a checkout of HTMseek, and have HTMseek take the plugin from your folder and not from its bundle:

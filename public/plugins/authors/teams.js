@@ -1,5 +1,5 @@
 // Who keeps writing together, among the documents of the search
-import { ARTICLE, FIELD, INK, SPAN, asView, count, day, fit, h, list } from '/js/plugin.js';
+import { ARTICLE, FIELD, INK, SPAN, asView, count, day, fit, h, list, tipped } from '/js/plugin.js';
 
 const MOST = 100, LONGEST = 500; // documents and characters of one "only", see query.js
 
@@ -44,7 +44,7 @@ export const chart = {
   },
   click: (datum, context) => datum.article ? context.open('article', datum.article) : datum.team?.articles && narrowTo(datum.team, context),
   table: (teams, context) => ({ head: ['Team', 'Documents', 'Authors', 'Most frequent authors'], rows: teams.rows.map(t =>
-    [narrows(t) ? h('button.link', { type: 'button', onclick: () => narrowTo(t, context) }, t.name) : h('span', { title: 'Too many documents to narrow to' }, t.name), t.articles.length, t.authors, t.people.map(p => `${p.name} (${p.count})`).join(', ')]) })
+    [narrows(t) ? h('button.link', { type: 'button', onclick: () => narrowTo(t, context) }, t.name) : tipped(h('span', t.name), 'Too many documents to narrow to'), t.articles.length, t.authors, t.people.map(p => `${p.name} (${p.count})`).join(', ')]) })
 };
 
 const view = asView(chart, '/api/x/authors/teams');
