@@ -91,7 +91,7 @@ HTMSEEK_PLUGINS=test/fixtures/plugins:../htmseek-authors RUBYLIB=lib bin/rails t
 
 No test asks the network. Some of the names that the tests put together are those of authors of published articles, as public PubMed records spell them in several ways, which is what this plugin is for; HTMseek's own tests had them before. The others are made up, and nothing else in the tests is of a real person.
 
-CI checks HTMseek out at `develop` beside this repository, prepares its database and runs the same three commands, the second without the tests in a browser (`HTMSEEK_BROWSER_TESTS=no`): the runner's Chrome has no WebGL, which HTMseek's pages need. It runs for every pull request and every push to `main`, once a week, and when it is started by hand, then against any branch of HTMseek (`htmseek_ref`).
+CI checks HTMseek out at `develop` beside this repository, prepares its database and runs the same three commands, those in a browser among them. It runs for every pull request and every push to `main`, once a week, and when it is started by hand, then against any branch of HTMseek (`htmseek_ref`).
 
 ## Changing it
 
