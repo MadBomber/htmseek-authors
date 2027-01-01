@@ -90,6 +90,7 @@ class AuthorsBrowserTest < BrowserTest
   test "on a phone the people and the teams are not wider than the page" do
     resize NARROW
     open FOUND
+    find(".narrower").click # the column, and People in it, is behind this button
     assert_selector "#{PANEL} button[data-filter]", minimum: 1
     assert_equal 0, overhang, "people"
     open "/search/charts?q=#{WORDS}"
