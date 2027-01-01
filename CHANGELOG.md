@@ -4,6 +4,7 @@
 
 - After a search that failed, the People panel no longer stays dimmed. It needs an HTMseek that says so (`context.failed`); with an older one it is as before.
 - The name that narrowed by the keyboard keeps the focus when the panel is drawn anew.
+- `test/installed/`: the tests of HTMseek with this plugin installed, which were in HTMseek (`test/plugins/installed/authors`). They are skipped when the plugin is tested on its own.
 
 ## 0.4.0 (not released)
 

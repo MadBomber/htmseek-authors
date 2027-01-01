@@ -1,0 +1,52 @@
+# frozen_string_literal: true
+
+require "htmseek/contracts/installed"
+return unless Htmseek::Contracts::Installed.run?(__FILE__)
+
+require "test_helper"
+require "support/accepts_a_query"
+require "support/statements"
+require "htmseek/contracts"
+
+# The teams are those of the documents of a query
+class TeamsControllerTest < ActionDispatch::IntegrationTest
+  include AcceptsAQuery
+  include Statements
+  accepts_a_query "/api/x/authors/teams"
+
+  # After a request to a plugin's engine, session_path would be below it
+  test "the teams are of the documents that match" do
+    assert_equal [ 11, nil ], ask_with("").values_at("dated", "first")
+    assert_equal 6, ask_with("y=2005-")["dated"] + ask_with("y=1998-2001")["dated"] - 5
+    assert_equal 0, ask_with("q=zeppelin")["dated"]
+  end
+
+  test "of more documents than are read it says how many were" do
+    Htmseek::Contracts::Searches.with_limit(4) do
+      assert_equal [ 12, 4 ], ask_with("").values_at("total", "first")
+    end
+  end
+
+  test "the documents are read by one statement however many they are, and no dataset is made" do
+    without_datasets do
+      counts = [ "f=facet.room.cellar", "" ].map do |query|
+        forget_answers
+        statements_of { ask_with(query) }.grep(/people/).size
+      end
+      assert_equal [ 1, 1 ], counts
+    end
+  end
+
+  test "of a search they are worked out once, until the collection changes" do
+    first = ask_with("q=shade")
+    assert_empty statements_of { assert_equal first, ask_with("q=shade") }.grep(/people/)
+    assert_equal 1, statements_of { ask_with("q=sun") }.grep(/people/).size
+  end
+
+  test "of a document with very many authors only the first are paired, and that is said" do
+    name_people(ids(:ferns).first, Array.new(120) { { "name" => "Aa B#{it}", "places" => [] } })
+    answer = ask_with("f=only..#{ids(:ferns).first}")
+
+    assert_equal [ 1, 50, 50 ], answer.values_at("cut", "most", "authors")
+  end
+end

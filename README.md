@@ -76,7 +76,7 @@ In the owner's workspace the same three are `asgard test_check`, `asgard install
 There are two kinds, and both are needed before a change is merged:
 
 - **This plugin's own** are in `test/` here. They load the application, because the stand-in for a search that HTMseek gives to plugins (`Htmseek::Contracts::Searches`) is made of its classes. On a development machine that asks no database; where the application loads all of its code at once, as under CI, it does. The tests of the scripts (`test/*.mjs`) run with Node, and are skipped where it is not installed.
-- **HTMseek's tests of it** are in HTMseek, in `test/plugins/installed/authors`: the two endpoints, the marks of the chart, the people of the Graph tab, two collections side by side, and the panel and the chart in a real browser. They need HTMseek's test database, and the last needs Chrome. The same run holds this folder to HTMseek's rules for every plugin's files: no colour is written out, no view lights anything up, nothing of a search is kept in the browser.
+- **Those of HTMseek with this plugin installed** are in `test/installed/`. Each file there begins with a guard: in a run of this plugin's own tests it is one skipped test, which says so, and it asks for no database. They are: the two endpoints, the marks of the chart, the people of the Graph tab, two collections side by side, and the panel and the chart in a real browser. They need HTMseek's test database, and the last needs Chrome. The same run holds this folder to HTMseek's rules for every plugin's files: no colour is written out, no view lights anything up, nothing of a search is kept in the browser.
 
 Set the database up once, as HTMseek's README says, with a service name of your own so that no real data is touched:
 
